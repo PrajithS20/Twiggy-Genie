@@ -10,6 +10,20 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: twiggy
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: twiggy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U twiggy -d twiggy"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://twiggy:test-only@localhost:5432/twiggy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,13 +32,11 @@ jobs:
       - run: python -m pip install uv
       - run: uv sync --locked
       - run: uv run ruff check twiggy migrations tests scripts
-      - run: uv run alembic upgrade head
-      - run: uv run python -m twiggy.db
       - run: uv run pytest -q
-      - name: Check MCP through a running HTTP service
+      - name: Check the deployment startup and MCP against PostgreSQL
         run: |
-          .venv/bin/uvicorn twiggy.main:app --port 8000 &
+          sh scripts/start.sh &
           server=$!
           trap 'kill "$server"' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8000/health
+          curl --retry 20 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8000/health
           uv run python scripts/check_mcp.py

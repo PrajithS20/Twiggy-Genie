@@ -7,7 +7,7 @@ import { GroupOrder, ShareOrder } from './GroupOrder'
 import { ProfileForm } from './ProfileForm'
 import './style.css'
 
-type Turn = { question: string; answer: string; tools: string[]; status: string }
+type Turn = { question: string; answer: string; tools: string[]; status: string; preview?: Cart }
 type Recognition = { lang: string; start: () => void; stop: () => void; onend: () => void; onerror: () => void; onresult: (event: {results: {transcript:string}[][]}) => void }
 const SpeechInput = (window as Window & {SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition})
 const Recognizer = SpeechInput.SpeechRecognition || SpeechInput.webkitSpeechRecognition
@@ -85,10 +85,12 @@ function GenieApp() {
 
   useEffect(() => {
     if (!token || group || busy) return
+    let active = true
     const timer = window.setInterval(() => {
-      api<Cart>('cart',token).then(setCart).catch(() => setError('Could not refresh cart.'))
+      api<Cart>('cart',token).then(current => { if (active) setCart(current) })
+        .catch(() => { if (active) setError('Could not refresh cart.') })
     }, 5000)
-    return () => window.clearInterval(timer)
+    return () => { active = false; window.clearInterval(timer) }
   }, [token,busy])
 
   function speak(text: string) {
@@ -131,7 +133,7 @@ function GenieApp() {
         if (event.type === 'done') {
           setCart(event.cart)
           if (event.order) setOrder(event.order)
-          changeLast(t => ({...t,status:event.status,answer:event.reply}))
+          changeLast(t => ({...t,status:event.status,answer:event.reply,preview:event.cart}))
           if (voice) speak(event.reply)
         }
       })
@@ -150,13 +152,13 @@ function GenieApp() {
     try {
       const changed = await api<Cart>('cart',token,{dish_id:id,quantity},'PUT')
       setCart(changed)
-      if (last) changeLast(t => ({...t,status:''}))
     } catch (error) { setError((error as Error).message) }
     finally { setBusy(false) }
   }
 
   const last = turns.at(-1)
   const awaiting = last?.status === 'preview' || last?.status === 'reconfirm'
+  const changed = awaiting && JSON.stringify(last?.preview?.items) !== JSON.stringify(cart?.items)
   const prompts = ['Spicy food under ₹300', mealSuggestion(), 'Something sweet under ₹150']
   return <main>
     <header>
@@ -187,7 +189,10 @@ function GenieApp() {
               <p className="question">{turn.question}</p>
               <details><summary>{turn.tools.length} tool calls</summary>{turn.tools.map((name,n) => <span key={n}>{name.replaceAll('_',' ')}</span>)}</details>
               <div className="reply">{turn.answer || (busy && i === turns.length-1 ? 'Checking…' : '')}</div>
-              {i === turns.length-1 && awaiting && !busy && <div className="approval">
+              {i === turns.length-1 && changed && !busy && <div className="approval">
+                <button className="primary" onClick={() => send('preview order')}>Cart changed · Review again</button>
+              </div>}
+              {i === turns.length-1 && awaiting && !changed && !busy && <div className="approval">
                 <button className="primary" onClick={() => send('yes')}>{turn.status === 'reconfirm' ? 'Confirm again' : 'Yes, place order'}</button>
                 <button onClick={() => send('no')}>Not now</button>
               </div>}

@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, mo
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from .db import AccessToken, CartItem, Session, User
+from .db import AccessToken, CartItem, Session, User, write_session
 
 router = APIRouter(prefix="/api")
 passwords = PasswordHash.recommended()
@@ -33,7 +33,7 @@ class Profile(BaseModel):
     city: str
     diet: Literal["veg", "jain", "eggetarian", "nonveg"]
     allergens: list[str] = Field(default_factory=list, max_length=20)
-    budget: int = Field(default=500, gt=0, le=1_000_000)
+    budget: int = Field(default=500, gt=0, le=1_000_000, strict=True)
     address: str = Field(default="", max_length=300)
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
@@ -144,7 +144,7 @@ def profile(user_id: UserID) -> Profile:
 
 @router.put("/profile")
 def update_profile(body: Profile, user_id: UserID) -> Profile:
-    with Session.begin() as db:
+    with write_session() as db:
         user = db.get(User, user_id, with_for_update=True)
         if db.scalar(select(CartItem).where(CartItem.user_id == user_id).limit(1)):
             raise HTTPException(409, "Clear the cart before changing your profile")

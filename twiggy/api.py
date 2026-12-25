@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from . import commerce
 from .auth import UserID
@@ -10,14 +10,16 @@ router = APIRouter(prefix="/api")
 
 
 class CartChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     dish_id: str
-    quantity: int = Field(ge=0, le=100)
+    quantity: int = Field(ge=0, le=100, strict=True)
     replace_id: str | None = None
 
 
 class Confirmation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     confirmation_id: str
-    confirm_large_order: bool = False
+    confirm_large_order: StrictBool = False
 
 
 @router.get("/restaurants")

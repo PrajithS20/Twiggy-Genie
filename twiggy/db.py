@@ -1,9 +1,10 @@
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from sqlalchemy import JSON, ForeignKey, String, create_engine, select
+from sqlalchemy import JSON, ForeignKey, String, create_engine, select, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -12,6 +13,15 @@ if url.startswith("postgresql://"):
     url = url.replace("postgresql://", "postgresql+psycopg://", 1)
 engine = create_engine(url, pool_pre_ping=True)
 Session = sessionmaker(engine, expire_on_commit=False)
+
+
+@contextmanager
+def write_session():
+    with Session.begin() as db:
+        # SQLite ignores FOR UPDATE. Reserve the writer before reading cart or preview state.
+        if db.get_bind().dialect.name == "sqlite":
+            db.execute(text("BEGIN IMMEDIATE"))
+        yield db
 
 
 class Base(DeclarativeBase):

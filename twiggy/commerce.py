@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
 from .auth import CITY_CENTERS, Profile
-from .db import CartItem, Dish, Order, Preview, Restaurant, Session, User
+from .db import CartItem, Dish, Order, Preview, Restaurant, Session, User, write_session
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
 Status = Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
@@ -22,8 +22,8 @@ class Filters(BaseModel):
     max_price: int | None = Field(None, gt=0)
     min_rating: float = Field(0, ge=0, le=5)
     max_eta_minutes: int | None = Field(None, gt=0)
-    min_spice: int = Field(1, ge=1, le=5)
-    max_spice: int = Field(5, ge=1, le=5)
+    min_spice: int = Field(0, ge=0, le=5)
+    max_spice: int = Field(5, ge=0, le=5)
     limit: int = Field(10, ge=1, le=50)
 
 
@@ -210,7 +210,7 @@ def view_cart(user_id: str) -> Cart:
 
 
 def change_cart(user_id: str, dish_id: str, quantity: int, *, add=False, replace_id=None) -> Cart:
-    with Session.begin() as db:
+    with write_session() as db:
         user = db.get(User, user_id, with_for_update=True)
         if not db.get(Dish, dish_id):
             raise HTTPException(404, "Unknown dish")
@@ -235,7 +235,7 @@ def change_cart(user_id: str, dish_id: str, quantity: int, *, add=False, replace
 
 
 def preview_order(user_id: str) -> Checkout:
-    with Session.begin() as db:
+    with write_session() as db:
         user = db.get(User, user_id, with_for_update=True)
         current = cart(db, user)
         if not current.items:
@@ -263,7 +263,7 @@ def receipt(order):
 
 
 def place_order(user_id: str, confirmation_id: str, confirm_large_order: bool = False) -> Receipt:
-    with Session.begin() as db:
+    with write_session() as db:
         user = db.get(User, user_id, with_for_update=True)
         preview = db.get(Preview, confirmation_id, with_for_update=True)
         if (
@@ -294,7 +294,7 @@ def place_order(user_id: str, confirmation_id: str, confirm_large_order: bool = 
 
 
 def get_order(user_id: str, order_id: str, *, cancel=False) -> Receipt:
-    with Session.begin() as db:
+    with write_session() if cancel else Session() as db:
         order = db.scalar(
             select(Order).where(Order.id == order_id, Order.user_id == user_id).with_for_update()
         )

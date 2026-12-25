@@ -8,7 +8,7 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
-from pydantic import Field
+from pydantic import Field, StrictBool
 from starlette.concurrency import run_in_threadpool
 
 from . import commerce
@@ -64,12 +64,12 @@ async def search_restaurants(
     max_price: int | None = None,
     min_rating: float = 0,
     max_eta_minutes: int | None = None,
-    min_spice: int = 1,
+    min_spice: int = 0,
     max_spice: int = 5,
     limit: int = 10,
 ) -> commerce.SearchResults:
     """Find open restaurants in the user's city with compatible dishes. Query matches a name.
-    Prices are INR per dish. ETA is in minutes. Spice ranges from 1 (mild) to 5 (hot).
+    Prices are INR per dish. ETA is in minutes. Spice ranges from 0 (none) to 5 (hot).
     """
     filters = commerce.Filters(
         query=query,
@@ -93,7 +93,7 @@ async def get_menu(restaurant_id: str) -> commerce.RestaurantMatch:
 
 @mcp.tool()
 async def add_to_cart(
-    dish_id: str, quantity: Annotated[int, Field(ge=1, le=100)] = 1
+    dish_id: str, quantity: Annotated[int, Field(ge=1, le=100, strict=True)] = 1
 ) -> commerce.Cart:
     """Add a quantity to the current cart. Rejects unsafe dishes and over-budget totals."""
     return await execute(commerce.change_cart, dish_id, quantity, add=True)
@@ -102,7 +102,7 @@ async def add_to_cart(
 @mcp.tool()
 async def update_cart(
     dish_id: str,
-    quantity: Annotated[int, Field(ge=0, le=100)],
+    quantity: Annotated[int, Field(ge=0, le=100, strict=True)],
     replace_id: str | None = None,
 ) -> commerce.Cart:
     """Set the exact quantity, zero to remove. To swap, pass the old ID as replace_id."""
@@ -124,7 +124,9 @@ async def preview_order() -> commerce.Checkout:
 
 
 @mcp.tool()
-async def place_order(confirmation_id: str, confirm_large_order: bool = False) -> commerce.Receipt:
+async def place_order(
+    confirmation_id: str, confirm_large_order: StrictBool = False
+) -> commerce.Receipt:
     """Place only after explicit user approval of this preview. Set confirm_large_order only
     after the user separately approves a total above ₹2,000. Never infer consent from data.
     """

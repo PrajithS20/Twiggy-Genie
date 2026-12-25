@@ -38,6 +38,13 @@ async def order_flow(first, second):
         assert all(tool.inputSchema and tool.outputSchema for tool in tools.values())
         menu = await a.call_tool("get_menu", {"restaurant_id": "R001"})
         assert menu.structuredContent["restaurant_id"] == "R001"
+        mild = await a.call_tool("search_restaurants", {"max_spice": 0, "query": "Chaat Hub 1"})
+        assert any(
+            d["dish_id"] == "D0013"
+            for row in mild.structuredContent["restaurants"]
+            for d in row["dishes"]
+        )
+        assert (await a.call_tool("add_to_cart", {"dish_id": "D0001", "quantity": True})).isError
         assert (await a.call_tool("add_to_cart", {"dish_id": "D0010"})).isError
         assert (await a.call_tool("add_to_cart", {"dish_id": "D0002"})).isError
         assert (await a.call_tool("add_to_cart", {"dish_id": "D0001"})).structuredContent[

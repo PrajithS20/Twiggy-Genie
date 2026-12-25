@@ -1,9 +1,33 @@
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from conftest import token
 from sqlalchemy import select
 
 from twiggy.db import Order, Preview, Session
+
+
+def test_simultaneous_checkout_consumes_preview_once(client, profile):
+    headers = token(client, profile)
+    client.put("/api/cart", headers=headers, json={"dish_id": "D0001", "quantity": 1})
+    preview = client.post("/api/orders/preview", headers=headers).json()
+    body = {"confirmation_id": preview["confirmation_id"]}
+
+    def checkout():
+        return client.post("/api/orders", headers=headers, json=body).status_code
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        requests = [pool.submit(checkout) for _ in range(8)]
+        assert sorted(request.result() for request in requests) == [200] + [409] * 7
+    assert client.get("/api/cart", headers=headers).json()["items"] == []
+
+
+def test_reject_malformed_cart_changes(client, profile):
+    headers = token(client, profile)
+    for change in ({"quantity": True}, {"quantity": 1, "price": 1}, {"quantity": "1"}):
+        body = {"dish_id": "D0001", **change}
+        assert client.put("/api/cart", headers=headers, json=body).status_code == 422
+    assert client.get("/api/cart", headers=headers).json()["items"] == []
 
 
 def test_search_and_eta(client, profile):
@@ -27,6 +51,15 @@ def test_search_and_eta(client, profile):
         for d in r["dishes"]
     )
     assert "description" not in str(rows)
+
+
+def test_zero_spice_dishes_are_visible_and_filterable(client, profile):
+    headers = token(client, profile)
+    menu = client.get("/api/restaurants/R001/menu", headers=headers).json()["dishes"]
+    assert any(d["dish_id"] == "D0013" and d["spice_level"] == 0 for d in menu)
+    result = client.get("/api/restaurants", headers=headers, params={"max_spice": 0})
+    dishes = [d for row in result.json()["restaurants"] for d in row["dishes"]]
+    assert dishes and all(d["spice_level"] == 0 for d in dishes)
 
 
 def test_unsafe_cart_changes_roll_back(client, profile):

@@ -19,8 +19,8 @@ calling the same functions in `twiggy/commerce.py`. No tool takes a user ID from
   for that city. A cart uses the slowest dish. The total is the sum of line prices.
 - A preview binds a random ID to the user, cart version, total and a five-minute expiry.
   Any edit invalidates the preview. Checkout consumes it and clears the cart atomically.
-  PostgreSQL row locks serialize writes per user. A unique order constraint prevents
-  two orders using the same preview.
+  PostgreSQL row locks serialize writes per user. SQLite reserves the writer before
+  reading state. A unique order constraint prevents two orders using the same preview.
 - The simulated status derives from elapsed time since placement. Each stage lasts
   15 seconds. Cancellation is allowed through PREPARING. The receipt preserves the
   cart snapshot even when the user starts a new order.

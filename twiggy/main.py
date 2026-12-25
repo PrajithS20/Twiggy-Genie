@@ -1,8 +1,11 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from . import api, auth
+from . import api, auth, chat, groups
 from .server import mcp
 
 
@@ -15,6 +18,16 @@ async def lifespan(app):
 app = FastAPI(title="Twiggy Genie", lifespan=lifespan)
 app.include_router(auth.router)
 app.include_router(api.router)
+app.include_router(chat.router)
+app.include_router(groups.router)
+web = Path(__file__).resolve().parents[1] / "web" / "dist"
+
+if web.is_dir():
+    app.mount("/assets", StaticFiles(directory=web / "assets"), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    def index():
+        return FileResponse(web / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")

@@ -1,7 +1,10 @@
+import asyncio
 from typing import Annotated
 
 from fastapi import APIRouter, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from starlette.concurrency import run_in_threadpool
 
 from . import commerce
 from .auth import UserID
@@ -64,3 +67,23 @@ def track(user: UserID, order_id: str) -> commerce.Receipt:
 @router.post("/orders/{order_id}/cancel")
 def cancel(user: UserID, order_id: str) -> commerce.Receipt:
     return commerce.get_order(user, order_id, cancel=True)
+
+
+@router.get("/orders/{order_id}/events")
+async def order_events(user: UserID, order_id: str):
+    current = await run_in_threadpool(commerce.get_order, user, order_id)
+
+    async def updates():
+        last = ""
+        while True:
+            order = await run_in_threadpool(commerce.get_order, user, current.order_id)
+            if last != order.status:
+                yield "data: " + order.model_dump_json() + "\n\n"
+                last = order.status
+            if order.status in ("CANCELLED", "DELIVERED"):
+                break
+            await asyncio.sleep(1)
+
+    return StreamingResponse(
+        updates(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
+    )

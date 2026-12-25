@@ -25,10 +25,31 @@ calling the same functions in `twiggy/commerce.py`. No tool takes a user ID from
   15 seconds. Cancellation is allowed through PREPARING. The receipt preserves the
   cart snapshot even when the user starts a new order.
 
+## Genie and the browser
+
+React sends a text turn to `POST /api/chat`. The backend opens an authenticated MCP
+client with an in-process HTTP transport. This runs the same token verification and
+tool schemas as the external endpoint without a public network round trip. Genie
+streams tool names, reply text and the resulting cart to the browser. The order
+status stream at `/api/orders/{id}/events` sends changes until delivery or cancellation.
+
+Gemini can extract an intent through a function declaration. A local parser handles
+common English and Hinglish requests when no model is configured. The controller
+intersects dietary constraints, selects real menu items and uses the ordering tools.
+The latest non-cancelled order supports repeat ordering. The browser offers speech
+input and output through its speech APIs, subject to browser support.
+
+Group invitations expire after one hour and are scoped to a single restaurant.
+The invited user signs in and can add compatible dishes to the host cart. The
+server checks both profiles, and a contribution invalidates the host preview.
+The host remains the only user who can check out. Links close on checkout or
+when the cart is emptied.
+
 ## Consent boundary
 
 A tool client must show the preview and ask for explicit approval. For a total above
 ₹2,000 the server also requires `confirm_large_order: true`. That flag is a client
 attestation. The server cannot independently verify what a third-party assistant
 showed the user. Genie must enforce the conversational approval steps before calling
-the tools.
+the tools. Genie stores the pending preview per authenticated session and handles
+standalone yes and no replies in code. The model has no checkout permission.

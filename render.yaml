@@ -4,11 +4,13 @@ services:
     runtime: python
     plan: free
     healthCheckPath: /health
-    buildCommand: uv sync --locked --no-dev
+    buildCommand: npm ci --prefix web && npm run build --prefix web && uv sync --locked --no-dev
     startCommand: sh scripts/start.sh
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.10
+      - key: NODE_VERSION
+        value: 22.20.0
       - key: DATABASE_URL
         sync: false
       - key: GEMINI_API_KEY

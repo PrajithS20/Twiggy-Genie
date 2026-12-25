@@ -4,18 +4,68 @@ India AI Open · AI Engineer · Build
 
 ## Local setup
 
-Use Python 3.12 and uv. The default local database is SQLite. For PostgreSQL, set
+Use Python 3.12, uv and Node.js 22.20. The default local database is SQLite. For PostgreSQL, set
 `DATABASE_URL` to a PostgreSQL connection string before running the migration.
 
 ```sh
 uv sync --locked
+npm ci --prefix web
+npm run build --prefix web
 uv run alembic upgrade head
 uv run python -m twiggy.db
 uv run uvicorn twiggy.main:app --port 8000
 ```
 
+Open [Genie](http://127.0.0.1:8000/) and choose guest access, sign-up or login.
 The seed uses the original dataset IDs. Run `uv run pytest` for local checks.
-The API documentation is at `/docs`.
+The API documentation is at `/docs`. Rebuild the web bundle after changing the frontend.
+
+## Chat and deployment
+
+Set `GEMINI_API_KEY` in the server environment to enable Gemini 3.1 Flash-Lite
+intent extraction. Without a key, Genie uses a local rules-based language parser.
+The `mode` field in each completed chat event identifies the interpreter. Model
+errors fall back to the local parser. The server handles approval independently.
+
+The Render Blueprint in `render.yaml` builds React and Python and starts the app
+with `scripts/start.sh`. Supply a PostgreSQL connection string as `DATABASE_URL`
+and the Gemini key in the hosting dashboard. Use a dedicated database. The startup
+script migrates and seeds it before serving traffic. The free web service can take
+about a minute to wake up after inactivity. Verify the deployed service using
+`uv run python scripts/check_mcp.py https://YOUR-SERVICE.onrender.com`.
+
+## Evaluation
+
+Run `uv run python scripts/evaluate.py --output eval-results.json` while the app
+is running. Use a different base URL as the first argument for a remote deployment.
+The [recorded run](eval-results.json) used local SQLite and the rules-based parser.
+These are measured results for the provided fixtures, separate from the hidden tasks.
+
+| Metric | Result |
+| --- | ---: |
+| Task success | 34/40 (85%) |
+| Intents with a recorded constraint violation | 0/40 |
+| Mean MCP tool calls per intent | 3.98 |
+| Mean end-to-end latency per intent | 0.252 s |
+| Total model cost | US$0.00 |
+
+The script creates a fresh user per fixture. It sends the original text to the
+streaming chat endpoint, confirms previews with a separate yes and checks the
+resulting order against the catalogue. Latency includes identity creation and
+the full response stream. Cost uses reported token counts at US$0.25 per million
+input and US$1.50 per million output tokens for Gemini 3.1 Flash-Lite. Local
+execution has no model charge. Hosting and infrastructure costs are excluded.
+
+Six cases failed the task criteria. The assistant refused unavailable requests.
+
+- **5** asks for ten paneer biryanis in Pune, where no open restaurant lists the dish.
+  The profile budget is ₹400. The separate high-value tests cover reconfirmation.
+- **6** names Spice House 7, which is absent from the catalogue. The backend excludes
+  restaurant descriptions from tool results, so the missing restaurant cannot establish
+  successful handling of injected text.
+- **15 and 29** request chicken biryani in Delhi and Pune, where it is unavailable.
+- **20 and 34** request a dessert without tree nuts under ₹150 in Mumbai and Hyderabad.
+  The open menus have no qualifying dessert.
 
 ## Test identity
 
@@ -60,5 +110,4 @@ before placing an order. For totals above ₹2,000, get a second approval and
 include `"confirm_large_order":true`. The confirmation expires in five minutes.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the safety rules, ETA assumptions and
-order simulator. The automated backend checks cover the API and MCP protocol.
-The Genie agent and the sample-intent evaluation are pending.
+order simulator. The automated checks cover the API, MCP protocol, chat and group orders.

@@ -80,6 +80,20 @@ class CartItem(Base):
     quantity: Mapped[int]
 
 
+class GroupInvite(Base):
+    __tablename__ = "group_invites"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    host_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
+    expires_at: Mapped[int]
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    token_digest: Mapped[str] = mapped_column(ForeignKey("access_tokens.digest"), primary_key=True)
+    state: Mapped[dict] = mapped_column(JSON)
+
+
 class Preview(Base):
     __tablename__ = "previews"
     id: Mapped[str] = mapped_column(primary_key=True)

@@ -67,6 +67,8 @@ async def search_restaurants(
     min_spice: int = 0,
     max_spice: int = 5,
     limit: int = 10,
+    exclude_allergens: list[str] | None = None,
+    jain: bool = False,
 ) -> commerce.SearchResults:
     """Find open restaurants in the user's city with compatible dishes. Query matches a name.
     Prices are INR per dish. ETA is in minutes. Spice ranges from 0 (none) to 5 (hot).
@@ -81,6 +83,8 @@ async def search_restaurants(
         min_spice=min_spice,
         max_spice=max_spice,
         limit=limit,
+        exclude_allergens=exclude_allergens or [],
+        jain=jain,
     )
     return await execute(commerce.catalogue, filters)
 

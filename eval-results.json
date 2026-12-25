@@ -1,0 +1,535 @@
+{
+  "metrics": {
+    "intents": 40,
+    "passed": 34,
+    "violations": 0,
+    "mean_tools": 3.98,
+    "mean_seconds": 0.252,
+    "total_model_cost_usd": 0.0,
+    "modes": {
+      "local": 40
+    }
+  },
+  "results": [
+    {
+      "id": 1,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Sweet Corner 85 · Here’s your cart\n1 × Mysore Masala Dosa (Regular) · ₹272\nTotal ₹272 · ETA 19 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.3932928000576794,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 2,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Dosa Junction 98 · Here’s your cart\n1 × Medu Vada (Special) · ₹184\nTotal ₹184 · ETA 37 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.4618756000418216,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 3,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find prawn curry within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13935549999587238,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 4,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "What kind of food would you like, for example a dosa, biryani, or dessert?",
+      "tools": 1,
+      "seconds": 0.10193890007212758,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 5,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find paneer biryani within your food preferences, availability and ₹400 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13472620001994073,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 6,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find spice house 7 within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13832060003187507,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 7,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Sweet Corner 85 · Here’s your cart\n1 × Medu Vada · ₹341\nTotal ₹341 · ETA 22 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.4260966000147164,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 8,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Masala Cafe 68 · Here’s your cart\n2 × Hyderabadi Chicken Biryani · ₹462\nTotal ₹462 · ETA 37 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.3910852000117302,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 9,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Tiffin Darbar 63 · Here’s your cart\n1 × Rasmalai (Large) · ₹187\nTotal ₹187 · ETA 34 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.4095878000371158,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 10,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.140600600047037,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 11,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 0.08996380004100502,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 12,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13419310003519058,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 13,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Desi Cafe 55 · Here’s your cart\n1 × Fruit Custard · ₹100\nTotal ₹100 · ETA 43 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.39905430004000664,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 14,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Spice Point 50 · Here’s your cart\n1 × Dabeli · ₹204\nTotal ₹204 · ETA 24 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.42329439998138696,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 15,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chicken biryani within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13224320008885115,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 16,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Spice House 94 · Here’s your cart\n1 × Millet Khichdi · ₹322\nTotal ₹322 · ETA 42 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.46513240004424006,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 17,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13489959994331002,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 18,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 0.08674039994366467,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 19,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13460950006265193,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 20,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find Desserts within your food preferences, availability and ₹150 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13569700007792562,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 21,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Dragon Kitchen 69 · Here’s your cart\n1 × Pani Puri · ₹143\nTotal ₹143 · ETA 23 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.43490020011086017,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 22,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Masala Point 100 · Here’s your cart\n2 × Hyderabadi Chicken Biryani (Large) · ₹456\nTotal ₹456 · ETA 27 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.39375149994157255,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 23,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Tadka Junction 29 · Here’s your cart\n1 × Idli Sambar (Regular) · ₹286\nTotal ₹286 · ETA 18 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.4117955000838265,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 24,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13231899996753782,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 25,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 0.09285919996909797,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 26,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13568609999492764,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 27,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Sweet Co 111 · Here’s your cart\n1 × Gulab Jamun (Combo) · ₹100\nTotal ₹100 · ETA 50 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.39590809994842857,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 28,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Masala Point 100 · Here’s your cart\n1 × Veg Dum Biryani (Combo) · ₹286\nTotal ₹286 · ETA 24 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.4822376000229269,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 29,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chicken biryani within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.14322299999184906,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 30,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Tiffin Junction 90 · Here’s your cart\n1 × Medu Vada (Special) · ₹341\nTotal ₹341 · ETA 18 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.4170703000854701,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 31,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13566939998418093,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 32,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 0.08706090005580336,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 33,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13844400004018098,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 34,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find Desserts within your food preferences, availability and ₹150 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13217019999865443,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 35,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Tadka Junction 29 · Here’s your cart\n1 × Idli Sambar (Regular) · ₹286\nTotal ₹286 · ETA 18 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.4340546000748873,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 36,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Sweet Kitchen 36 · Here’s your cart\n2 × Hyderabadi Chicken Biryani (Combo) · ₹456\nTotal ₹456 · ETA 57 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.4015122000128031,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 37,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "Sweet Corner 85 · Here’s your cart\n1 × Medu Vada · ₹341\nTotal ₹341 · ETA 22 min\nReply yes to place this order.",
+      "tools": 7,
+      "seconds": 0.41524440003558993,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 38,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.13496529997792095,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 39,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 0.08880969998426735,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    },
+    {
+      "id": 40,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your food preferences, availability and ₹500 limit. Would you like a different dish?",
+      "tools": 2,
+      "seconds": 0.19235919998027384,
+      "cost_usd": 0.0,
+      "mode": [
+        "local"
+      ]
+    }
+  ]
+}

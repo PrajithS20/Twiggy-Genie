@@ -8,7 +8,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
 from .auth import CITY_CENTERS, Profile
-from .db import CartItem, Dish, Order, Preview, Restaurant, Session, User, write_session
+from .db import (
+    CartItem,
+    Dish,
+    GroupInvite,
+    Order,
+    Preview,
+    Restaurant,
+    Session,
+    User,
+    write_session,
+)
 
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
 Status = Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
@@ -24,6 +34,8 @@ class Filters(BaseModel):
     max_eta_minutes: int | None = Field(None, gt=0)
     min_spice: int = Field(0, ge=0, le=5)
     max_spice: int = Field(5, ge=0, le=5)
+    exclude_allergens: list[str] = Field(default_factory=list)
+    jain: bool = False
     limit: int = Field(10, ge=1, le=50)
 
 
@@ -150,6 +162,10 @@ def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
                 continue
             if filters.veg and dish.veg_type != "veg":
                 continue
+            if filters.jain and not dish.jain_friendly:
+                continue
+            if set(filters.exclude_allergens).intersection(dish.allergens):
+                continue
             if filters.query.casefold() not in f"{restaurant.name} {dish.name}".casefold():
                 continue
             if dish.price > min(profile.budget, filters.max_price or profile.budget):
@@ -209,11 +225,20 @@ def view_cart(user_id: str) -> Cart:
         return cart(db, db.get(User, user_id))
 
 
-def change_cart(user_id: str, dish_id: str, quantity: int, *, add=False, replace_id=None) -> Cart:
+def change_cart(
+    user_id: str, dish_id: str, quantity: int, *, add=False, replace_id=None, invite_id=None
+) -> Cart:
     with write_session() as db:
         user = db.get(User, user_id, with_for_update=True)
-        if not db.get(Dish, dish_id):
+        dish = db.get(Dish, dish_id)
+        if not dish:
             raise HTTPException(404, "Unknown dish")
+        if invite_id:
+            invite = db.get(GroupInvite, invite_id)
+            if not invite or invite.host_id != user_id or invite.expires_at <= time.time():
+                raise HTTPException(404, "This group order has ended")
+            if dish.restaurant_id != invite.restaurant_id:
+                raise HTTPException(409, "Choose a dish from the shared restaurant")
         if replace_id and replace_id != dish_id:
             old = db.get(CartItem, (user_id, replace_id))
             if not old:
@@ -231,7 +256,17 @@ def change_cart(user_id: str, dish_id: str, quantity: int, *, add=False, replace
         user.cart_version += 1
         db.flush()
         # A failed check rolls back the entire mutation, including a swap.
-        return cart(db, user)
+        current = cart(db, user)
+        if not current.items:
+            db.execute(delete(GroupInvite).where(GroupInvite.host_id == user_id))
+        elif replace_id:
+            db.execute(
+                delete(GroupInvite).where(
+                    GroupInvite.host_id == user_id,
+                    GroupInvite.restaurant_id != current.restaurant_id,
+                )
+            )
+        return current
 
 
 def preview_order(user_id: str) -> Checkout:
@@ -288,6 +323,7 @@ def place_order(user_id: str, confirmation_id: str, confirm_large_order: bool = 
         )
         db.add(order)
         db.execute(delete(CartItem).where(CartItem.user_id == user_id))
+        db.execute(delete(GroupInvite).where(GroupInvite.host_id == user_id))
         user.cart_version += 1
         db.flush()
         return receipt(order)

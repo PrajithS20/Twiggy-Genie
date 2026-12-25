@@ -1,0 +1,103 @@
+* { box-sizing: border-box }
+:root { font: 16px 'DM Sans Variable', system-ui, sans-serif; color: #182e26; background: #f7f7f1; --green: #18543d; --border: #e0e4dc; --muted: #66766b }
+body, h1, h2, h3, p { margin: 0 }
+button, input, select { font: inherit; color: inherit }
+button { cursor: pointer; background: none; border: none; padding: 0; font-weight: 600 }
+button:disabled { opacity: .5; cursor: default }
+button:hover:not(:disabled) { color: #238159 }
+button, .brand, .account, .panel-title, h2, .diet, .counter, .total, .total span, .composer, .chips, .approval, .tabs { display: flex; align-items: center; gap: 8px }
+main { width: min(1100px, 93vw); margin: auto; padding-bottom: 32px }
+header, .panel-title, .total { display: flex; justify-content: space-between; align-items: center }
+header { height: 78px }
+.brand { font-size: 23px; font-weight: 750; letter-spacing: -.8px; gap: 5px }
+.brand b { color: var(--green); font-weight: 600 }
+.brand span { display: grid; place-items: center; background: #f3ac48; border-radius: 12px; padding: 10px; margin-right: 6px }
+.account { gap: 18px; font-size: 14px }
+.icon, .composer button, .counter button { width: 36px; height: 36px; justify-content: center; border-radius: 50% }
+.icon:hover, [aria-pressed=true] { background: #e5eee7; color: var(--green) }
+.banner { background: #0d2213 url('../banner.png') center / cover; padding: 32px 4.5%; border-radius: 22px; color: #fffdf4; min-height: 200px }
+h1 { font-size: clamp(34px, 4vw, 48px); line-height: 1.03; letter-spacing: -1.9px; font-weight: 650 }
+.banner p { margin-top: 14px; color: #e2e9de; font-size: 16px }
+.workspace { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 22px; margin-top: 22px }
+.chat, .cart, .tracking, .profile-form { border: 1px solid var(--border); border-radius: 20px; background: #fff; padding: 24px }
+.chat { display: flex; flex-direction: column; min-height: 385px; height: clamp(385px, 52vh, 660px); padding-bottom: 18px }
+h2 { font-size: 20px; font-weight: 680; letter-spacing: -.5px }
+h2 svg, .diet svg { color: var(--green) }
+.panel-title { min-height: 36px }
+.panel-title span, .diet, .empty, .tracking p { color: var(--muted); font-size: 14px }
+.history { flex: 1; overflow: auto; padding: 18px 0; scrollbar-width: thin }
+.intro h3 { font-size: 17px; font-weight: 550; margin: 12px 0 }
+.suggestions, .chips { display: flex; flex-wrap: wrap; gap: 8px }
+.suggestions button, .chips label, .approval button { border-radius: 22px; padding: 9px 14px; border: 1px solid var(--border); font-size: 14px; font-weight: 500 }
+.suggestions button:hover { background: #eff5ef }
+.usual, .location { font-size: 14px; color: var(--green); margin-top: 14px }
+.composer { background: #f7f8f5; border: 1px solid #dbe2d9; border-radius: 28px; padding: 7px; gap: 6px }
+.composer input { background: transparent; border: 0; flex: 1; min-width: 0; font-size: 15px }
+.composer input:focus { outline: none }
+.composer:focus-within { border-color: #569175 }
+.composer button[type=submit], .primary { color: white; background: var(--green); justify-content: center }
+button.primary:hover:not(:disabled), .composer button[type=submit]:hover:not(:disabled) { background: #0d402e; color: white }
+.question { background: #e9f2e8; margin-left: auto; width: fit-content; max-width: 90%; padding: 12px 17px; border-radius: 17px 17px 4px 17px; overflow-wrap: anywhere }
+.turn + .turn { margin-top: 24px }
+details { margin: 12px 0; color: var(--muted); font-size: 13px }
+summary { cursor: pointer }
+details span { display: inline-block; background: #f5f5f0; padding: 4px 8px; margin: 4px 4px 0 0; border-radius: 5px }
+.reply { white-space: pre-line; line-height: 1.65; overflow-wrap: anywhere }
+.approval { margin-top: 12px; flex-wrap: wrap }
+.diet { margin: 12px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--border); text-transform: capitalize; line-height: 1.5 }
+.empty { padding: 12px 0 22px; text-align: center }
+.item { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; column-gap: 12px; font-size: 15px; margin: 16px 0 }
+.counter { gap: 12px }
+.counter button { width: 26px; height: 26px; background: #eef1ea }
+.total { border-top: 1px solid var(--border); padding: 16px 0; font-size: 16px }
+.total b { font-size: 23px }
+.primary { border-radius: 12px; padding: 13px 22px; width: 100% }
+.approval .primary { width: auto }
+.tracking { margin-top: 18px }
+.tracking p { margin: 12px 0 }
+.tracking button { font-size: 14px; color: #954629 }
+.progress { display: flex; gap: 5px; margin: 16px 0 }
+.progress span { height: 5px; flex: 1; background: #e4e9e3; border-radius: 4px }
+.progress .active { background: #289167 }
+.profile-form { width: min(100%, 570px); margin: 22px auto 0; display: grid; gap: 16px }
+.tabs { background: #f1f4ef; padding: 4px; border-radius: 12px }
+.tabs button { flex: 1; padding: 9px; font-size: 14px; justify-content: center }
+.tabs button[aria-pressed=true] { background: white; border-radius: 9px; box-shadow: 0 1px 3px #17392913 }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+label, legend { font-size: 14px; font-weight: 550; color: #3d5046 }
+label input:not([type=checkbox]), select { display: block; border: 1px solid var(--border); padding: 11px; border-radius: 10px; width: 100%; margin-top: 6px; font-size: 16px; font-weight: 400; background-color: white }
+.location { margin: -6px 0 0; font-size: 13px }
+fieldset { border: 0; padding: 0; margin: 0 }
+legend { padding: 0 0 8px }
+.chips label { text-transform: capitalize; display: flex; align-items: center; gap: 6px; padding: 7px 10px; cursor: pointer }
+.chips input { accent-color: var(--green); margin: 0 }
+.chips label:has(:checked) { background: #e8f2e9 }
+dialog { width: min(94vw, 580px); padding: 0; color: inherit; border: 0; border-radius: 20px }
+dialog::backdrop { background: #10271c80 }
+dialog .profile-form { margin: 0; border: 0 }
+.close { position: absolute; right: 22px; top: 24px }
+.error { color: #a43120; padding: 10px 0 }
+.group { max-width: 720px; margin: 20px auto; padding: 24px; background: white; border: 1px solid var(--border); border-radius: 20px }
+.group p, .share p { font-size: 14px; margin: 12px 0; color: var(--muted) }
+.choice { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--border); padding: 12px 0 }
+.choice button, .share button, .group a { color: var(--green); font-size: 14px; white-space: nowrap }
+.share { margin-top: 16px }
+.share button { margin: 10px auto 0 }
+@media (max-width: 760px) {
+  main { width: 92vw }
+  header { height: 64px }
+  .brand { font-size: 19px }
+  .account { gap: 8px }
+  .banner { background-position: 56% center; padding: 24px 5%; min-height: auto; background-image: linear-gradient(90deg,#0a2116bb,transparent),url('../banner.png') }
+  .banner p { width: 55%; font-size: 13px }
+  h1 { font-size: 30px; letter-spacing: -1px }
+  .workspace { grid-template-columns: 1fr; gap: 14px; margin-top: 14px }
+  .chat,.cart,.tracking,.profile-form { padding: 16px }
+  .chat { height: 52dvh; min-height: 350px }
+  .pair { grid-template-columns: 1fr }
+  .tabs button { padding: 7px 0; font-size: 13px }
+  .composer input { font-size: 16px }
+  .profile-form { margin-top: 14px }
+  .suggestions button { padding: 8px 10px }
+  .close { top: 18px; right: 14px }
+}

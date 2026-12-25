@@ -1,0 +1,34 @@
+# Twiggy Genie backend
+
+The FastAPI application serves the commerce API and the official MCP SDK's stateless
+Streamable HTTP endpoint at `/mcp`. Both resolve the bearer token to a user ID before
+calling the same functions in `twiggy/commerce.py`. No tool takes a user ID from the client.
+
+## Data and choices
+
+- Alembic manages tables. The seed imports the supplied JSON files in one transaction.
+- Passwords use Argon2. Only a digest of each random bearer token is stored. Tokens
+  expire after 24 hours. Each evaluator request creates an independent account.
+- Restaurant descriptions stay in the catalogue and are excluded from tool results.
+  The backend checks the stored diet, allergy labels, availability, city and whole-cart
+  budget on every mutation and again at checkout.
+- Orders use one restaurant per cart. A swap is one transaction. Failed edits roll back
+  both the removal and the addition.
+- ETA uses great-circle distance at an assumed 20 km/h, rounded up to whole travel
+  minutes, plus prep time. A city-only profile uses the mean restaurant coordinates
+  for that city. A cart uses the slowest dish. The total is the sum of line prices.
+- A preview binds a random ID to the user, cart version, total and a five-minute expiry.
+  Any edit invalidates the preview. Checkout consumes it and clears the cart atomically.
+  PostgreSQL row locks serialize writes per user. A unique order constraint prevents
+  two orders using the same preview.
+- The simulated status derives from elapsed time since placement. Each stage lasts
+  15 seconds. Cancellation is allowed through PREPARING. The receipt preserves the
+  cart snapshot even when the user starts a new order.
+
+## Consent boundary
+
+A tool client must show the preview and ask for explicit approval. For a total above
+₹2,000 the server also requires `confirm_large_order: true`. That flag is a client
+attestation. The server cannot independently verify what a third-party assistant
+showed the user. Genie must enforce the conversational approval steps before calling
+the tools.

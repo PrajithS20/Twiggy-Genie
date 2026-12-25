@@ -1,0 +1,307 @@
+import math
+import secrets
+import time
+from typing import Literal
+
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
+
+from .auth import CITY_CENTERS, Profile
+from .db import CartItem, Dish, Order, Preview, Restaurant, Session, User
+
+Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+Status = Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
+STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
+
+
+class Filters(BaseModel):
+    query: str = ""
+    cuisine: str = ""
+    veg: bool = False
+    max_price: int | None = Field(None, gt=0)
+    min_rating: float = Field(0, ge=0, le=5)
+    max_eta_minutes: int | None = Field(None, gt=0)
+    min_spice: int = Field(1, ge=1, le=5)
+    max_spice: int = Field(5, ge=1, le=5)
+    limit: int = Field(10, ge=1, le=50)
+
+
+class MenuItem(BaseModel):
+    dish_id: str
+    name: str
+    price: int
+    veg_type: str
+    jain_friendly: bool
+    allergens: list[str]
+    spice_level: int
+    rating: float
+    eta_minutes: int
+
+
+class RestaurantMatch(BaseModel):
+    restaurant_id: str
+    name: str
+    city: str
+    cuisine: str
+    rating: float
+    is_open: bool
+    dishes: list[MenuItem]
+
+
+class SearchResults(BaseModel):
+    restaurants: list[RestaurantMatch]
+
+
+class Line(MenuItem):
+    quantity: int
+    subtotal: int
+
+
+class Cart(BaseModel):
+    restaurant_id: str | None
+    items: list[Line]
+    total: int
+    budget: int
+    eta_minutes: int
+    currency: Literal["INR"] = "INR"
+
+
+class Checkout(BaseModel):
+    cart: Cart
+    confirmation_id: str
+    expires_at: int
+    requires_second_confirmation: bool
+
+
+class Receipt(BaseModel):
+    order_id: str
+    status: Status
+    cart: Cart
+    placed_at: int
+
+
+def eta(profile: Profile, restaurant: Restaurant, dish: Dish) -> int:
+    lat, lng = CITY_CENTERS[profile.city] if profile.lat is None else (profile.lat, profile.lng)
+    a, b = math.radians(lat), math.radians(restaurant.lat)
+    h = (
+        math.sin((b - a) / 2) ** 2
+        + math.cos(a) * math.cos(b) * math.sin(math.radians(restaurant.lng - lng) / 2) ** 2
+    )
+    km = 12742 * math.asin(math.sqrt(min(1, h)))
+    return dish.prep_minutes + math.ceil(km * 60 / 20)
+
+
+def restriction(profile: Profile, restaurant: Restaurant, dish: Dish) -> str | None:
+    if restaurant.city != profile.city:
+        return "Restaurant outside your city"
+    if not restaurant.is_open:
+        return "Restaurant closed"
+    if set(profile.allergens).intersection(dish.allergens):
+        return "Allergen conflict"
+    if profile.diet == "jain" and not dish.jain_friendly:
+        return "Dish is not Jain-friendly"
+    if profile.diet in ("veg", "jain") and dish.veg_type != "veg":
+        return "Vegetarian diet conflict"
+    if profile.diet == "eggetarian" and dish.veg_type == "nonveg":
+        return "Eggetarian diet conflict"
+    return None
+
+
+def item(profile, restaurant, dish):
+    return MenuItem(
+        dish_id=dish.id,
+        name=dish.name,
+        price=dish.price,
+        veg_type=dish.veg_type,
+        jain_friendly=dish.jain_friendly,
+        allergens=dish.allergens,
+        spice_level=dish.spice_level,
+        rating=dish.rating,
+        eta_minutes=eta(profile, restaurant, dish),
+    )
+
+
+def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
+    with Session() as db:
+        profile = Profile.model_validate(db.get(User, user_id).profile)
+        query = select(Restaurant, Dish).join(Dish).where(Restaurant.city == profile.city)
+        if restaurant_id:
+            query = query.where(Restaurant.id == restaurant_id)
+        else:
+            query = query.where(Restaurant.is_open, Restaurant.rating >= filters.min_rating)
+        matches = {}
+        for restaurant, dish in db.execute(
+            query.order_by(Restaurant.rating.desc(), Dish.rating.desc(), Dish.id)
+        ):
+            if filters.cuisine.casefold() not in restaurant.cuisine.casefold():
+                continue
+            if restaurant.id not in matches:
+                matches[restaurant.id] = RestaurantMatch(
+                    restaurant_id=restaurant.id,
+                    name=restaurant.name,
+                    city=restaurant.city,
+                    cuisine=restaurant.cuisine,
+                    rating=restaurant.rating,
+                    is_open=restaurant.is_open,
+                    dishes=[],
+                )
+            if restriction(profile, restaurant, dish):
+                continue
+            if filters.veg and dish.veg_type != "veg":
+                continue
+            if filters.query.casefold() not in f"{restaurant.name} {dish.name}".casefold():
+                continue
+            if dish.price > min(profile.budget, filters.max_price or profile.budget):
+                continue
+            if not filters.min_spice <= dish.spice_level <= filters.max_spice:
+                continue
+            result = item(profile, restaurant, dish)
+            if filters.max_eta_minutes and result.eta_minutes > filters.max_eta_minutes:
+                continue
+            matches[restaurant.id].dishes.append(result)
+        if restaurant_id:
+            if restaurant_id not in matches:
+                raise HTTPException(404, "Restaurant not found in your city")
+            return matches[restaurant_id]
+        return SearchResults(restaurants=[m for m in matches.values() if m.dishes][: filters.limit])
+
+
+def cart(db, user):
+    profile = Profile.model_validate(user.profile)
+    rows = db.execute(
+        select(CartItem, Dish, Restaurant)
+        .join(Dish, Dish.id == CartItem.dish_id)
+        .join(Restaurant, Restaurant.id == Dish.restaurant_id)
+        .where(CartItem.user_id == user.id)
+        .order_by(Dish.id)
+    )
+    lines = []
+    restaurant_id = None
+    for entry, dish, restaurant in rows:
+        error = restriction(profile, restaurant, dish)
+        if error:
+            raise HTTPException(409, error)
+        if restaurant_id and restaurant_id != restaurant.id:
+            raise HTTPException(409, "Use one restaurant per order")
+        restaurant_id = restaurant.id
+        lines.append(
+            Line(
+                **item(profile, restaurant, dish).model_dump(),
+                quantity=entry.quantity,
+                subtotal=dish.price * entry.quantity,
+            )
+        )
+    total = sum(line.subtotal for line in lines)
+    if total > profile.budget:
+        raise HTTPException(409, "Cart exceeds your budget")
+    return Cart(
+        restaurant_id=restaurant_id,
+        items=lines,
+        total=total,
+        budget=profile.budget,
+        eta_minutes=max((line.eta_minutes for line in lines), default=0),
+    )
+
+
+def view_cart(user_id: str) -> Cart:
+    with Session() as db:
+        return cart(db, db.get(User, user_id))
+
+
+def change_cart(user_id: str, dish_id: str, quantity: int, *, add=False, replace_id=None) -> Cart:
+    with Session.begin() as db:
+        user = db.get(User, user_id, with_for_update=True)
+        if not db.get(Dish, dish_id):
+            raise HTTPException(404, "Unknown dish")
+        if replace_id and replace_id != dish_id:
+            old = db.get(CartItem, (user_id, replace_id))
+            if not old:
+                raise HTTPException(404, "Item to replace is not in your cart")
+            db.delete(old)
+        entry = db.get(CartItem, (user_id, dish_id))
+        if entry and add:
+            quantity += entry.quantity
+        if not 0 <= quantity <= 100:
+            raise HTTPException(422, "Quantity must be between 0 and 100")
+        if quantity:
+            db.merge(CartItem(user_id=user_id, dish_id=dish_id, quantity=quantity))
+        elif entry:
+            db.delete(entry)
+        user.cart_version += 1
+        db.flush()
+        # A failed check rolls back the entire mutation, including a swap.
+        return cart(db, user)
+
+
+def preview_order(user_id: str) -> Checkout:
+    with Session.begin() as db:
+        user = db.get(User, user_id, with_for_update=True)
+        current = cart(db, user)
+        if not current.items:
+            raise HTTPException(409, "Cart is empty")
+        preview = Preview(
+            id=secrets.token_urlsafe(24),
+            user_id=user_id,
+            cart_version=user.cart_version,
+            total=current.total,
+            expires_at=int(time.time()) + 300,
+        )
+        db.add(preview)
+        return Checkout(
+            cart=current,
+            confirmation_id=preview.id,
+            expires_at=preview.expires_at,
+            requires_second_confirmation=current.total > 2000,
+        )
+
+
+def receipt(order):
+    elapsed = int(time.time()) - order.placed_at
+    status = "CANCELLED" if order.cancelled else STAGES[min(4, max(0, elapsed // 15))]
+    return Receipt(order_id=order.id, status=status, cart=order.snapshot, placed_at=order.placed_at)
+
+
+def place_order(user_id: str, confirmation_id: str, confirm_large_order: bool = False) -> Receipt:
+    with Session.begin() as db:
+        user = db.get(User, user_id, with_for_update=True)
+        preview = db.get(Preview, confirmation_id, with_for_update=True)
+        if (
+            not preview
+            or preview.user_id != user_id
+            or preview.consumed
+            or preview.cart_version != user.cart_version
+            or preview.expires_at <= time.time()
+        ):
+            raise HTTPException(409, "Invalid or expired confirmation. Preview the cart again.")
+        current = cart(db, user)
+        if not current.items or current.total != preview.total:
+            raise HTTPException(409, "Cart changed. Preview again.")
+        if current.total > 2000 and not confirm_large_order:
+            raise HTTPException(409, "Order above ₹2,000. Ask for a second confirmation.")
+        preview.consumed = True
+        order = Order(
+            user_id=user_id,
+            preview_id=preview.id,
+            snapshot=current.model_dump(),
+            placed_at=int(time.time()),
+        )
+        db.add(order)
+        db.execute(delete(CartItem).where(CartItem.user_id == user_id))
+        user.cart_version += 1
+        db.flush()
+        return receipt(order)
+
+
+def get_order(user_id: str, order_id: str, *, cancel=False) -> Receipt:
+    with Session.begin() as db:
+        order = db.scalar(
+            select(Order).where(Order.id == order_id, Order.user_id == user_id).with_for_update()
+        )
+        if not order:
+            raise HTTPException(404, "Order not found")
+        if cancel:
+            if receipt(order).status in ("OUT_FOR_DELIVERY", "DELIVERED"):
+                raise HTTPException(409, "Order is already out for delivery or delivered")
+            order.cancelled = True
+        return receipt(order)

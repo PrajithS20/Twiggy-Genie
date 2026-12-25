@@ -10,12 +10,27 @@ def test_gemini_intent_cannot_authorize_order(client, profile, monkeypatch):
     async def interpret_request(self, url, **kwargs):
         assert kwargs["headers"]["x-goog-api-key"] == "test-only"
         assert kwargs["json"]["tools"][0]["functionDeclarations"][0]["name"] == "interpret_order"
-        return httpx.Response(200, request=httpx.Request("POST", url), json={
-            "candidates": [{"content": {"parts": [{"functionCall": {
-                "name": "interpret_order", "args": {"action": "find", "query": "dosa"}
-            }}]}}],
-            "usageMetadata": {"promptTokenCount": 15, "totalTokenCount": 25},
-        })
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "functionCall": {
+                                        "name": "interpret_order",
+                            "args": {"action": "find", "query": "dosa", "cuisine": "dosa"},
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "usageMetadata": {"promptTokenCount": 15, "totalTokenCount": 25},
+            },
+        )
 
     monkeypatch.setattr(httpx.AsyncClient, "post", interpret_request)
     headers = token(client, profile)
@@ -36,6 +51,49 @@ def message(client, headers, text, **selection):
     assert any(event["type"] == "tool" for event in events)
     assert any(event["type"] == "text" for event in events)
     return events[-1]
+
+
+def test_gemini_timeout_retry_preserves_diet_and_budget(client, profile, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+    calls = 0
+
+    async def simulate(self, url, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise httpx.ReadTimeout("Transient timeout")
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "functionCall": {
+                                        "name": "interpret_order",
+                                        "args": {
+                                            "action": "find",
+                                            "query": "dinner",
+                                            "max_total": 500,
+                                        },
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", simulate)
+    headers = token(client, {**profile, "diet": "jain"})
+    answer = message(client, headers, "A light Jain dinner under 350")
+    assert calls == 2
+    assert answer["mode"] == "gemini-3.1-flash-lite"
+    assert answer["status"] == "preview" and answer["cart"]["total"] <= 350
+    assert all(item["jain_friendly"] for item in answer["cart"]["items"])
 
 
 def test_recommendations_and_unavailable_dish(client, profile, monkeypatch):

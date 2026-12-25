@@ -1,5 +1,7 @@
 """Interpret food requests. Only the checkout code can authorize an order."""
 
+import asyncio
+import logging
 import os
 import re
 from typing import Literal
@@ -10,6 +12,7 @@ from pydantic import BaseModel, Field, ValidationError
 from .auth import ALLERGENS
 
 MODEL = "gemini-3.1-flash-lite"
+logger = logging.getLogger(__name__)
 NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "do": 2, "teen": 3, "ek": 1}
 CUISINES = (
     "south indian",
@@ -197,7 +200,13 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
                 {
                     "text": (
                         "Interpret a food order as a single tool call. Extract only explicit constraints. "
-                        "Use the dish name or named restaurant as query. Set ask for vague requests. "
+                        "Use query only for a specific dish name or named restaurant. Leave query empty "
+                        "for meal times, general food categories, texture, diet and dietary restrictions. "
+                        "Use cuisine only for an explicitly requested cuisine from this list: "
+                        "South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Seafood, Desserts. "
+                        "Use find for food requests with "
+                        "any dietary, price, time or spice criteria. Ask only if the request is vague. "
+                        "Use cart only when the user asks to see an existing cart. "
                         "Use edit for quantity changes, swap for replacement, and usual for repeat orders. "
                         "Never place orders. Allergens must use these labels: "
                         + ", ".join(sorted(ALLERGENS))
@@ -224,31 +233,77 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
         "toolConfig": {"functionCallingConfig": {"mode": "ANY"}},
     }
     try:
-        async with httpx.AsyncClient(timeout=12) as http:
-            response = await http.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
-                headers={"x-goog-api-key": key},
-                json=payload,
-            )
+        async with httpx.AsyncClient(timeout=httpx.Timeout(24, connect=5)) as http:
+            for attempt in range(2):
+                try:
+                    response = await http.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
+                        headers={"x-goog-api-key": key},
+                        json=payload,
+                    )
+                except (httpx.TimeoutException, httpx.NetworkError):
+                    if attempt:
+                        raise
+                    await asyncio.sleep(1)
+                    continue
+                if not attempt and response.status_code in (429, 500, 502, 503, 504):
+                    retry_after = response.headers.get("Retry-After", "2")
+                    if retry_after.isdecimal() and int(retry_after) <= 10:
+                        await asyncio.sleep(int(retry_after))
+                        continue
+                break
             response.raise_for_status()
             data = response.json()
             parts = data["candidates"][0]["content"]["parts"]
             args = next(part["functionCall"]["args"] for part in parts if "functionCall" in part)
             model = Intent.model_validate(args)
             usage = data.get("usageMetadata", {})
-    except (httpx.HTTPError, ValueError, KeyError, IndexError, StopIteration, ValidationError):
+    except (
+        httpx.HTTPError,
+        ValueError,
+        KeyError,
+        IndexError,
+        StopIteration,
+        ValidationError,
+    ) as exc:
+        reason = (
+            exc.response.status_code
+            if isinstance(exc, httpx.HTTPStatusError)
+            else type(exc).__name__
+        )
+        logger.warning("Gemini intent extraction failed (%s)", reason)
         return local, "local_fallback", 0, 0
     # A model can narrow a request, but cannot remove explicit constraints.
     model.allergens = sorted(set(local.allergens) | set(model.allergens))
     model.veg |= local.veg
     model.jain |= local.jain
-    model.max_total = local.max_total or model.max_total
-    model.max_eta = local.max_eta or model.max_eta
+    model.max_total = min(filter(None, (local.max_total, model.max_total)), default=None)
+    model.max_eta = min(filter(None, (local.max_eta, model.max_eta)), default=None)
     model.min_spice = max(local.min_spice, model.min_spice)
     model.max_spice = min(local.max_spice, model.max_spice)
     model.quantity = local.quantity or model.quantity
-    if local.query and not model.query:
+    if local.query:
         model.query = local.query
+    elif re.fullmatch(
+        r"(?:(?:quick|crispy|light|healthy|vegetarian|jain|spicy|tasty|cheap|sweet|south indian) )*(?:breakfast|lunch|dinner|food|meal|snack|desserts?|something|anything|dish|option)",
+        model.query.strip(),
+        re.IGNORECASE,
+    ):
+        model.query = ""
+    if local.cuisine:
+        model.cuisine = local.cuisine
+    elif model.cuisine.strip().casefold() == model.query.strip().casefold() and model.query or model.cuisine.lower() in {"vegetarian", "veg", "jain", "gluten free", "indian"}:
+        model.cuisine = ""
+    if model.action in ("ask", "cart") and (
+        local.query
+        or local.cuisine
+        or local.veg
+        or local.jain
+        or local.max_total
+        or local.max_eta
+        or local.min_spice
+    ):
+        model.action = "find"
     if local.action != "find":
         model.action = local.action
     return (

@@ -121,18 +121,7 @@ def evaluate(client, fixture):
     }
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("base_url", nargs="?", default="http://127.0.0.1:8000")
-    parser.add_argument("--output", type=Path)
-    args = parser.parse_args()
-    rows = []
-    with httpx.Client(base_url=args.base_url, timeout=60) as client:
-        for fixture in INTENTS:
-            result = evaluate(client, fixture)
-            rows.append(result)
-            if not result["success"]:
-                print(f"FAIL {result['id']} {result['status']}", flush=True)
+def summarize(rows, require_gemini):
     metrics = {
         "intents": len(rows),
         "passed": sum(r["success"] for r in rows),
@@ -142,12 +131,59 @@ def main():
         "total_model_cost_usd": round(sum(r["cost_usd"] for r in rows), 6),
         "modes": dict(Counter(m for r in rows for m in r["mode"])),
     }
+    if require_gemini:
+        metrics["gemini_intents"] = sum("gemini-3.1-flash-lite" in row["mode"] for row in rows)
+    return metrics
+
+
+def run_case(client, fixture, require_gemini):
+    for attempt in range(3):
+        try:
+            result = evaluate(client, fixture)
+        except httpx.TransportError:
+            if attempt == 2:
+                raise
+            print(f"Retrying intent {fixture['id']} after connection interruption", flush=True)
+        else:
+            if not require_gemini or "gemini-3.1-flash-lite" in result["mode"] or attempt == 2:
+                return result
+            print(f"Retrying intent {fixture['id']} after provider fallback", flush=True)
+        time.sleep(5 * (attempt + 1))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("base_url", nargs="?", default="http://127.0.0.1:8000")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--require-gemini",
+        action="store_true",
+        help="Retry fallback cases and report actual Gemini coverage",
+    )
+    args = parser.parse_args()
+    rows = []
+    with httpx.Client(base_url=args.base_url, timeout=75) as client:
+        for fixture in INTENTS:
+            result = run_case(client, fixture, args.require_gemini)
+            if args.require_gemini:
+                print(
+                    f"Intent {fixture['id']}/{len(INTENTS)}: {result['status']} {', '.join(result['mode'])}",
+                    flush=True,
+                )
+            rows.append(result)
+            metrics = summarize(rows, args.require_gemini)
+            if args.output:
+                checkpoint = args.output.with_suffix(".partial.json")
+                checkpoint.write_text(
+                    json.dumps({"metrics": metrics, "results": rows}, indent=2, ensure_ascii=False)
+                    + "\n",
+                    encoding="utf-8",
+                )
+            if not result["success"]:
+                print(f"FAIL {result['id']} {result['status']}", flush=True)
     print(json.dumps(metrics, indent=2))
     if args.output:
-        args.output.write_text(
-            json.dumps({"metrics": metrics, "results": rows}, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
+        checkpoint.replace(args.output)
 
 
 if __name__ == "__main__":

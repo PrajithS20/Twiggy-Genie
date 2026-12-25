@@ -27,6 +27,12 @@ intent extraction. Without a key, Genie uses a local rules-based language parser
 The `mode` field in each completed chat event identifies the interpreter. Model
 errors fall back to the local parser. The server handles approval independently.
 
+For local Gemini testing, set `GEMINI_API_KEY` in the ignored root `.env` file.
+Start the server with `uv run uvicorn twiggy.main:app --env-file .env --port 8001`.
+Run `uv run python scripts/evaluate.py http://127.0.0.1:8001 --require-gemini --output gemini-results-retest.json`.
+The evaluator saves a partial report after each completed case and retries
+interrupted or fallback cases with new users. Check `gemini_intents` for coverage.
+
 The Render Blueprint in `render.yaml` builds React and Python and starts the app
 with `scripts/start.sh`. Supply a PostgreSQL connection string as `DATABASE_URL`
 and the Gemini key in the hosting dashboard. Use a dedicated database. The startup
@@ -40,6 +46,18 @@ Run `uv run python scripts/evaluate.py --output eval-results.json` while the app
 is running. Use a different base URL as the first argument for a remote deployment.
 The [recorded run](eval-results.json) used local SQLite and the rules-based parser.
 These are measured results for the provided fixtures, separate from the hidden tasks.
+
+The [first Gemini run](gemini-results.json) passed 29 of 40, with 10 initial
+requests using the fallback parser. After adjusting the model instructions,
+normalizing broad meal descriptions and adding bounded retries, the
+[Gemini retest](gemini-results-retest.json) passed 34 of 40. Gemini handled
+all 40 initial messages in the completed report. The 17 local turns were
+explicit checkout confirmations. The retest recorded zero constraint
+violations, 3.98 mean tool calls and 4.5 seconds mean latency per case.
+The token-based cost estimate for the saved cases was US$0.005661. It excludes
+other experiments and discarded retry attempts. The six misses matched the
+local baseline below. A later targeted chat check corrected a duplicate
+dish and cuisine filter for a dosa request.
 
 | Metric | Result |
 | --- | ---: |

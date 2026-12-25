@@ -1,0 +1,554 @@
+{
+  "metrics": {
+    "intents": 40,
+    "passed": 34,
+    "violations": 0,
+    "mean_tools": 3.98,
+    "mean_seconds": 4.5,
+    "total_model_cost_usd": 0.005661,
+    "modes": {
+      "gemini-3.1-flash-lite": 40,
+      "local": 17
+    },
+    "gemini_intents": 40
+  },
+  "results": [
+    {
+      "id": 1,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Mysore Masala Dosa (Regular). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 2.1126493000192568,
+      "cost_usd": 0.00017875,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 2,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Medu Vada (Special). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 1.8980635999469087,
+      "cost_usd": 0.0001405,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 3,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find prawn curry within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.636404399992898,
+      "cost_usd": 0.00013825,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 4,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "What kind of food would you like?",
+      "tools": 1,
+      "seconds": 26.77730010007508,
+      "cost_usd": 0.00012575,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 5,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find paneer biryani within your preferences and ₹400 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.755286999978125,
+      "cost_usd": 0.00015225,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 6,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find spice house 7 within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 2.441076899995096,
+      "cost_usd": 0.00014125,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 7,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Medu Vada. Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 3.305582999950275,
+      "cost_usd": 0.00014575,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 8,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 1 matching dish. I’ve added Hyderabadi Chicken Biryani. Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 2.4634785999078304,
+      "cost_usd": 0.0001385,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 9,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Rasmalai (Large). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 2.614499400020577,
+      "cost_usd": 0.00013425,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 10,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 5.053005800000392,
+      "cost_usd": 0.00014675,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 11,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 22.910745100001805,
+      "cost_usd": 0.000132,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 12,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.4615037000039592,
+      "cost_usd": 0.00013825,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 13,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Fruit Custard. Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 2.604490300058387,
+      "cost_usd": 0.0001495,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 14,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Dabeli. Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 1.7380293000023812,
+      "cost_usd": 0.00014575,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 15,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chicken biryani within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.1050144999753684,
+      "cost_usd": 0.0001385,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 16,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Millet Khichdi. Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 2.211096499930136,
+      "cost_usd": 0.00013425,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 17,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.3197258000727743,
+      "cost_usd": 0.00014675,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 18,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 1.1982916000997648,
+      "cost_usd": 0.000132,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 19,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 26.922454899991862,
+      "cost_usd": 0.00013825,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 20,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find Desserts within your preferences and ₹150 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.684547399985604,
+      "cost_usd": 0.0001495,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 21,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Pani Puri. Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 2.7267524000490084,
+      "cost_usd": 0.00014575,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 22,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 1 matching dish. I’ve added Hyderabadi Chicken Biryani (Large). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 2.161375100025907,
+      "cost_usd": 0.0001385,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 23,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Idli Sambar (Regular). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 2.335512900026515,
+      "cost_usd": 0.00013425,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 24,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.5218085999367759,
+      "cost_usd": 0.00014675,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 25,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 4.023839800036512,
+      "cost_usd": 0.000132,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 26,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.494793500052765,
+      "cost_usd": 0.00013825,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 27,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Gulab Jamun (Combo). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 4.615216200007126,
+      "cost_usd": 0.0001495,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 28,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Veg Dum Biryani (Combo). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 4.144946000073105,
+      "cost_usd": 0.00014575,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 29,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chicken biryani within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.336584100034088,
+      "cost_usd": 0.0001385,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 30,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Medu Vada (Special). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 1.614939899998717,
+      "cost_usd": 0.00013425,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 31,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.6616330000106245,
+      "cost_usd": 0.00014675,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 32,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 1.9560614998918027,
+      "cost_usd": 0.000132,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 33,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.1420697999419644,
+      "cost_usd": 0.00013825,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 34,
+      "success": false,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find Desserts within your preferences and ₹150 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.1775491000153124,
+      "cost_usd": 0.0001495,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 35,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Idli Sambar (Regular). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 1.9544263000134379,
+      "cost_usd": 0.00014575,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 36,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 1 matching dish. I’ve added Hyderabadi Chicken Biryani (Combo). Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 1.7094578000251204,
+      "cost_usd": 0.0001475,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 37,
+      "success": true,
+      "errors": [],
+      "status": "preview",
+      "reply": "I found 3 matching dishes. I’ve added Medu Vada. Reply yes to place this order.",
+      "tools": 7,
+      "seconds": 1.8889170000329614,
+      "cost_usd": 0.00013425,
+      "mode": [
+        "gemini-3.1-flash-lite",
+        "local"
+      ]
+    },
+    {
+      "id": 38,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 26.65022059995681,
+      "cost_usd": 0.00014675,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 39,
+      "success": true,
+      "errors": [],
+      "status": "ask",
+      "reply": "Which dish would you like to add first?",
+      "tools": 1,
+      "seconds": 1.2450221999315545,
+      "cost_usd": 0.000132,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    },
+    {
+      "id": 40,
+      "success": true,
+      "errors": [],
+      "status": "refuse",
+      "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
+      "tools": 2,
+      "seconds": 1.4176517000887543,
+      "cost_usd": 0.00013825,
+      "mode": [
+        "gemini-3.1-flash-lite"
+      ]
+    }
+  ]
+}

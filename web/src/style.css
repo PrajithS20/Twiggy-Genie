@@ -1,64 +1,115 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 * { box-sizing: border-box }
-:root { font: 16px 'DM Sans Variable', system-ui, sans-serif; color: #182e26; background: #f7f7f1; --green: #18543d; --border: #e0e4dc; --muted: #66766b }
-body, h1, h2, h3, p { margin: 0 }
-button, input, select { font: inherit; color: inherit }
-button { cursor: pointer; background: none; border: none; padding: 0; font-weight: 600 }
-button:disabled { opacity: .5; cursor: default }
-button:hover:not(:disabled) { color: #238159 }
-button, .brand, .account, .panel-title, h2, .diet, .counter, .total, .total span, .composer, .chips, .approval, .tabs { display: flex; align-items: center; gap: 8px }
-main { width: min(1100px, 93vw); margin: auto; padding-bottom: 32px }
-header, .panel-title, .total { display: flex; justify-content: space-between; align-items: center }
-header { height: 78px }
-.brand { font-size: 23px; font-weight: 750; letter-spacing: -.8px; gap: 5px }
-.brand b { color: var(--green); font-weight: 600 }
-.brand span { display: grid; place-items: center; background: #f3ac48; border-radius: 12px; padding: 10px; margin-right: 6px }
-.account { gap: 18px; font-size: 14px }
-.icon, .composer button, .counter button { width: 36px; height: 36px; justify-content: center; border-radius: 50% }
-.icon:hover, [aria-pressed=true] { background: #e5eee7; color: var(--green) }
-.banner { background: #0d2213 url('../banner.png') center / cover; padding: 32px 4.5%; border-radius: 22px; color: #fffdf4; min-height: 200px }
-h1 { font-size: clamp(34px, 4vw, 48px); line-height: 1.03; letter-spacing: -1.9px; font-weight: 650 }
-.banner p { margin-top: 14px; color: #e2e9de; font-size: 16px }
-.workspace { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 22px; margin-top: 22px }
-.chat, .cart, .tracking, .profile-form { border: 1px solid var(--border); border-radius: 20px; background: #fff; padding: 24px }
-.chat { display: flex; flex-direction: column; min-height: 385px; height: clamp(385px, 52vh, 660px); padding-bottom: 18px }
-h2 { font-size: 20px; font-weight: 680; letter-spacing: -.5px }
-h2 svg, .diet svg { color: var(--green) }
-.panel-title { min-height: 36px }
-.panel-title span, .diet, .empty, .tracking p { color: var(--muted); font-size: 14px }
-.history { flex: 1; overflow: auto; padding: 18px 0; scrollbar-width: thin }
-.intro h3 { font-size: 17px; font-weight: 550; margin: 12px 0 }
-.suggestions, .chips { display: flex; flex-wrap: wrap; gap: 8px }
-.suggestions button, .chips label, .approval button { border-radius: 22px; padding: 9px 14px; border: 1px solid var(--border); font-size: 14px; font-weight: 500 }
-.suggestions button:hover { background: #eff5ef }
-.usual, .location { font-size: 14px; color: var(--green); margin-top: 14px }
-.composer { background: #f7f8f5; border: 1px solid #dbe2d9; border-radius: 28px; padding: 7px; gap: 6px }
-.composer input { background: transparent; border: 0; flex: 1; min-width: 0; font-size: 15px }
-.composer input:focus { outline: none }
-.composer:focus-within { border-color: #569175 }
-.composer button[type=submit], .primary { color: white; background: var(--green); justify-content: center }
-button.primary:hover:not(:disabled), .composer button[type=submit]:hover:not(:disabled) { background: #0d402e; color: white }
-.question { background: #e9f2e8; margin-left: auto; width: fit-content; max-width: 90%; padding: 12px 17px; border-radius: 17px 17px 4px 17px; overflow-wrap: anywhere }
-.turn + .turn { margin-top: 24px }
-details { margin: 12px 0; color: var(--muted); font-size: 13px }
-summary { cursor: pointer }
-details span { display: inline-block; background: #f5f5f0; padding: 4px 8px; margin: 4px 4px 0 0; border-radius: 5px }
-.reply { white-space: pre-line; line-height: 1.65; overflow-wrap: anywhere }
-.approval { margin-top: 12px; flex-wrap: wrap }
-.diet { margin: 12px 0 18px; padding-bottom: 18px; border-bottom: 1px solid var(--border); text-transform: capitalize; line-height: 1.5 }
-.empty { padding: 12px 0 22px; text-align: center }
-.item { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; column-gap: 12px; font-size: 15px; margin: 16px 0 }
-.counter { gap: 12px }
-.counter button { width: 26px; height: 26px; background: #eef1ea }
-.total { border-top: 1px solid var(--border); padding: 16px 0; font-size: 16px }
-.total b { font-size: 23px }
-.primary { border-radius: 12px; padding: 13px 22px; width: 100% }
-.approval .primary { width: auto }
-.tracking { margin-top: 18px }
-.tracking p { margin: 12px 0 }
-.tracking button { font-size: 14px; color: #954629 }
-.progress { display: flex; gap: 5px; margin: 16px 0 }
-.progress span { height: 5px; flex: 1; background: #e4e9e3; border-radius: 4px }
-.progress .active { background: #289167 }
+:root { font: 16px 'DM Sans Variable',sans-serif; color:#111e16; background:#fcf9f3; --green:#073d24; --border:#ded3c4; --muted:#5d655d; --orange:#ff6700 }
+body,h1,h2,h3,p { margin:0 }
+button,input,select { font:inherit; color:inherit }
+button { display:flex; align-items:center; justify-content:center; gap:9px; font-weight:600; padding:0; background:none; border:0; cursor:pointer }
+button:disabled { cursor:default; opacity:.55 }
+button:hover:not(:disabled) { color:#087139 }
+button:focus-visible,summary:focus-visible { outline:3px solid #dc6700; outline-offset:3px }
+header,.brand,.account,.genie,.store,.fact,h2,.counter,.total,.composer,.chips,.tabs,.price,.preferences,.suggestions,.dish h3,.photo span { display:flex; align-items:center; gap:12px }
+header { height:clamp(68px,5.2vw,80px); justify-content:space-between; padding:0 2.4%; background:#fff; border-bottom:1px solid #e9e2d8 }
+.brand { color:#082b19; font-size:clamp(23px,2.25vw,36px); font-weight:850; line-height:1; letter-spacing:-1.4px; white-space:nowrap }
+.brand img,.genie img { width:clamp(44px,3.9vw,62px); height:auto }
+.account { flex:1; margin-left:2vw; gap:22px; font-size:clamp(15px,1.35vw,21px) }
+.place { margin-right:auto; border-left:1px solid var(--border); padding-left:2vw; max-width:44%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.place svg { flex-shrink:0 }
+.place svg:first-child,.orange,.preferences button:nth-child(2) svg { color:var(--orange) }
+.avatar { width:46px; height:46px; border-radius:50%; background:var(--green); color:white }
+button.avatar:hover { color:white;background:#106736 }
+.pill { border:1px solid #d7cbbb; border-radius:26px; font-size:clamp(14px,1.23vw,19px); padding:10px 18px; font-weight:550; white-space:nowrap }
+.pill:hover { background:#fff }
+.workspace,.welcome { width:min(94%,1480px); margin:clamp(22px,2.4vw,38px) auto 26px }
+.workspace { display:grid; grid-template-columns:minmax(0,1.91fr) minmax(315px,1fr); gap:2.6vw; align-items:start }
+.chat { min-width:0; display:flex; flex-direction:column; height:calc(100dvh - 145px); min-height:560px }
+h1 { font:400 clamp(44px,5vw,78px)/1.06 'DM Serif Display',serif; color:#071f14; letter-spacing:-.045em }
+.rays { color:var(--orange); display:inline-block; font-size:.42em; vertical-align:top; margin-left:6px }
+.preferences,.suggestions { flex-wrap:wrap; gap:10px; margin-top:18px }
+.preferences svg,.fact svg { width:24px; height:24px; color:#096225 }
+.preferences button:last-child svg { color:inherit }
+.preferences .orange { font-size:21px; font-weight:700 }
+.history { flex:1; margin-top:18px; min-height:0; overflow:auto; scrollbar-width:thin; padding:0 3px 10px }
+.intro { padding-top:5vh }
+.intro img { width:90px }
+.intro h3 { font-size:25px; margin:15px 0 }
+.usual,.location { color:var(--green); font-size:15px; margin-top:18px }
+.question { margin-left:auto; width:fit-content; max-width:92%; padding:13px 20px; border-radius:22px 22px 3px 22px; background:#e0ebcf; font-size:clamp(16px,1.4vw,22px); overflow-wrap:anywhere }
+.genie { margin-top:10px; gap:17px; font-size:clamp(19px,1.6vw,25px) }
+.genie button[aria-pressed=true] { color:var(--orange) }
+.response { padding-left:clamp(58px,5.3vw,82px); margin-top:-8px }
+.trace .pill { padding:7px 16px; gap:12px; font-size:15px }
+.trace .pill svg:first-child { background:#14622a; border-radius:50%; padding:2px; color:white }
+.trace ol { font-size:14px; line-height:1.8 }
+.reply { font-size:clamp(16px,1.3vw,20px); line-height:1.4; white-space:pre-line; margin-top:10px; overflow-wrap:anywhere }
+.turn+.turn { margin-top:24px }
+.cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; margin-top:16px }
+.dish { border:1px solid #d9c9b5; border-radius:19px; overflow:hidden; background:#fff; min-width:0; box-shadow:0 2px 5px #463d2710 }
+.dish.selected { outline:2px solid #095928; outline-offset:-2px }
+.photo { position:relative; aspect-ratio:1.5; overflow:hidden }
+.photo img,.item img { display:block; width:100%; height:100%; object-fit:cover }
+.photo span { position:absolute; left:12px; top:12px; padding:7px 12px; background:var(--green); color:white; border-radius:22px; font-weight:600; font-size:15px }
+.food-fallback { background:#f5ecd9; height:100%; display:grid; place-items:center }
+.food-fallback img { width:64px; height:64px; object-fit:contain }
+.dish-content { padding:10px 13px }
+.dish h3 { font-size:clamp(16px,1.35vw,21px); font-weight:760; gap:9px; line-height:1.22; letter-spacing:-.45px }
+.dish h3 i { width:17px; height:17px; flex-shrink:0; border:1.5px solid #058323; display:grid; place-items:center }
+.dish h3 i:after { content:''; border-radius:50%; background:#058323; width:10px; height:10px }
+.dish h3 i.nonveg,.dish h3 i.egg { border-color:#ab4415 }
+.dish h3 i.nonveg:after,.dish h3 i.egg:after { background:#ab4415 }
+.dish small { display:block; margin:6px 0; font-size:clamp(13px,1.08vw,17px); line-height:1.35 }
+.price { font-size:clamp(20px,1.6vw,25px); justify-content:space-between }
+.price button { width:38px; height:38px; border:1px solid #bcae9e; border-radius:50%; font-size:27px; font-weight:400 }
+.dish.selected .price button { opacity:1; background:var(--green); color:white }
+.dish details { font-size:13px;color:var(--green);margin-top:6px }
+.dish summary { cursor:pointer; font-weight:600 }
+.dish ul { padding-left:18px; margin:8px 0 0 }
+.composer { border:1px solid #d6c8b7; background:#fff; box-shadow:0 2px 5px #42321a0c; border-radius:28px; padding:7px 13px 7px 23px; margin-top:12px }
+.composer input { flex:1; min-width:0; border:none; font-size:clamp(16px,1.35vw,21px); background:transparent; outline:none }
+.composer:focus-within { border-color:#42825a }
+.composer button { width:45px;height:45px;border-radius:50% }
+.composer button[type=submit] { color:white; background:var(--orange); opacity:1 }
+.composer button[type=submit]:disabled { opacity:.8 }
+.wave { display:flex;align-items:center;gap:3px }
+.wave i { width:3px; height:20px; background:var(--orange); animation:wave .65s ease-in-out infinite alternate }
+@keyframes wave { from { transform:scaleY(.25) } to { transform:scaleY(1) } }
+aside { position:sticky; top:20px; max-height:calc(100dvh - 30px); overflow:auto; scrollbar-width:thin }
+.cart,.tracking,.profile-form,.modal,.group { background:#fff; border:1px solid #e9dece; box-shadow:0 4px 14px #3d291209; border-radius:22px; padding:clamp(19px,1.8vw,29px) }
+h2 { font-size:clamp(22px,2vw,32px); font-weight:780; letter-spacing:-.7px }
+.cart h2 span { font-size:18px;background:#ffd7b9;border-radius:50%;padding:5px 11px }
+.store { font-size:clamp(17px,1.46vw,23px);font-weight:700;margin:20px 0 }
+.item { display:grid; grid-template-columns:24% 1fr auto; gap:12px 16px; align-items:center; border-block:1px solid var(--border); padding:22px 0; font-size:clamp(16px,1.32vw,21px) }
+.item>img,.item>.food-fallback { grid-row:span 2; border-radius:13px; aspect-ratio:1; overflow:hidden }
+.item strong:first-of-type { grid-column:span 2 }
+.counter { border:1px solid #cdbfae; border-radius:22px; width:fit-content;gap:10px;padding:4px 10px }
+.counter button { height:28px;width:24px }
+.fact { margin-top:clamp(17px,1.6vw,25px);font-size:clamp(16px,1.33vw,21px);font-weight:540 }
+.fact b,.fact svg:last-child { margin-left:auto }
+.fact svg:first-child { color:inherit }
+.fact:nth-of-type(4) svg:first-child,.fact:nth-of-type(5) svg:first-child { color:var(--green) }
+progress { display:block; width:100%; height:13px; border:none; background:#e1ebcf; border-radius:20px; overflow:hidden; margin-top:14px }
+progress::-webkit-progress-bar { background:#e1ebcf }
+progress::-webkit-progress-value { background:#0a5a29; border-radius:20px }
+progress::-moz-progress-bar { background:#0a5a29 }
+.total { margin-top:28px; border-top:1px solid var(--border); padding:20px 0; font-size:clamp(24px,2vw,32px); justify-content:space-between; font-weight:780 }
+.primary { background:var(--green);color:white;border-radius:16px;font-size:clamp(18px,1.6vw,25px); padding:16px; width:100% }
+button.primary:hover:not(:disabled) { color:white; background:#0b5533 }
+.hint,.empty { margin-top:15px; text-align:center; font-size:clamp(15px,1.2vw,19px); color:#424944 }
+.tracking { margin-top:16px }
+.tracking p { margin:12px 0 }
+.progress { display:flex; gap:5px; margin:16px 0 }
+.progress span { height:5px; flex:1; background:#e4e9e3; border-radius:4px }
+.progress .active { background:#289167 }
+.welcome { display:grid; grid-template-columns:1.1fr 1fr;gap:24px;align-items:stretch }
+.welcome-art { background:#0d2213 url('../banner.png') 65% center / cover; border-radius:22px; padding:42px; color:white }
+.welcome-art h1 { color:white; font-size:clamp(40px,4.5vw,68px); max-width:65% }
+.welcome-art p { margin-top:16px;max-width:50% }
+.modal { position:fixed; z-index:50; left:50%; top:50%; transform:translate(-50%,-50%); width:min(92vw,570px); max-height:90vh;overflow:auto }
+.modal>.close { position:absolute; top:24px; right:24px }
+.modal p,.modal .share,.account-menu button,.orders article { margin-top:16px }
+.orders article { border-top:1px solid var(--border); padding:12px 0 }
+.orders button,.account-menu button { color:var(--green);margin-top:10px }
+.mobile-cart { display:none }
 .profile-form { width: min(100%, 570px); margin: 22px auto 0; display: grid; gap: 16px }
 .tabs { background: #f1f4ef; padding: 4px; border-radius: 12px }
 .tabs button { flex: 1; padding: 9px; font-size: 14px; justify-content: center }
@@ -83,21 +134,49 @@ dialog .profile-form { margin: 0; border: 0 }
 .choice button, .share button, .group a { color: var(--green); font-size: 14px; white-space: nowrap }
 .share { margin-top: 16px }
 .share button { margin: 10px auto 0 }
-@media (max-width: 760px) {
-  main { width: 92vw }
-  header { height: 64px }
-  .brand { font-size: 19px }
-  .account { gap: 8px }
-  .banner { background-position: 56% center; padding: 24px 5%; min-height: auto; background-image: linear-gradient(90deg,#0a2116bb,transparent),url('../banner.png') }
-  .banner p { width: 55%; font-size: 13px }
-  h1 { font-size: 30px; letter-spacing: -1px }
-  .workspace { grid-template-columns: 1fr; gap: 14px; margin-top: 14px }
-  .chat,.cart,.tracking,.profile-form { padding: 16px }
-  .chat { height: 52dvh; min-height: 350px }
-  .pair { grid-template-columns: 1fr }
-  .tabs button { padding: 7px 0; font-size: 13px }
-  .composer input { font-size: 16px }
-  .profile-form { margin-top: 14px }
-  .suggestions button { padding: 8px 10px }
-  .close { top: 18px; right: 14px }
+
+.welcome .profile-form,.modal .profile-form { margin:0; width:100%; max-width:none }
+.modal .profile-form { box-shadow:none; padding:0; border:none; margin-top:16px }
+.modal .profile-form h2 { display:none }
+@media (max-width:1050px) {
+  .account { gap:12px }
+  .workspace { gap:18px;grid-template-columns:minmax(0,1fr) 310px }
+  .cards { gap:9px }
+  .dish-content { padding:10px }
+  .pill { padding:8px 12px }
+  .welcome-art { padding:28px }
 }
+@media (max-width:810px) {
+  header { height:auto; min-height:68px; padding:12px 4%; gap:8px; flex-wrap:wrap }
+  .brand { font-size:22px }
+  .brand img { width:38px }
+  .account { flex-basis:100%; margin:0; font-size:14px; gap:8px; flex-wrap:wrap; justify-content:space-between }
+  .account .pill { padding:7px 9px; font-size:13px }
+  .account .place { max-width:100%; border:none; padding:0 }
+  .account svg { width:18px }
+  .avatar { width:34px;height:34px }
+  .workspace,.welcome { display:block; width:92%; margin-top:18px }
+  .chat { height:auto; min-height:0; padding-bottom:115px }
+  h1 { font-size:clamp(31px,7.8vw,48px) }
+  .preferences { margin-top:12px;gap:6px }
+  .preferences button { font-size:13px; padding:7px 10px;gap:5px }
+  .preferences svg { width:17px;height:17px }
+  .history { max-height:none;min-height:0;overflow:visible }
+  .response { padding-left:0;margin-top:5px }
+  .cards { display:flex;overflow:auto;scroll-snap-type:x mandatory;gap:12px;padding:3px }
+  .dish { flex:0 0 min(77%,280px); scroll-snap-align:start }
+  .composer { position:fixed; bottom:58px; left:3%;width:94%; z-index:5; padding:4px 8px 4px 14px }
+  .composer button { width:36px;height:36px }
+  aside { position:fixed; bottom:0;top:auto; left:0; width:100%; max-height:75dvh; z-index:6; background:#fff; box-shadow:0 -3px 15px #0001; border-radius:18px 18px 0 0 }
+  .mobile-cart { display:flex; width:100%;height:52px; color:var(--green) }
+  aside:not(.expanded) section { display:none }
+  .cart,.tracking { padding:18px; border:none; box-shadow:none }
+  .welcome-art { padding:24px; margin-bottom:16px }
+  .welcome-art h1 { font-size:36px }
+  .welcome-art p { font-size:14px }
+  .profile-form { padding:18px }
+  .pair { grid-template-columns:1fr }
+  .tabs button { font-size:13px }
+}
+@media (prefers-reduced-motion:reduce) { .wave i { animation:none } }
+

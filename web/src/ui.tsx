@@ -1,0 +1,66 @@
+import * as Dialog from '@radix-ui/react-dialog'
+import * as Collapsible from '@radix-ui/react-collapsible'
+import { Check, ChevronDown, CircleAlert, X } from 'lucide-react'
+import { type ReactNode } from 'react'
+import { motion } from 'motion/react'
+import { type Recommendation, type Cart } from './api'
+
+// Local shadcn-style primitives keep the focus trap, keyboard navigation and ARIA states.
+export function Modal({title, children, close}: {title:string; children:ReactNode; close:()=>void}) {
+  return <Dialog.Root open onOpenChange={open => {if (!open) close()}}>
+    <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35"/>
+      <Dialog.Content aria-describedby={undefined} className="modal">
+        <Dialog.Title className="text-xl font-bold">{title}</Dialog.Title>
+        <Dialog.Close className="close" aria-label="Close"><X size={20}/></Dialog.Close>
+        {children}
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>
+}
+
+export type ToolCall = { name:string; ok?:boolean }
+export function Trace({tools}: {tools:ToolCall[]}) {
+  if (!tools.length) return null
+  return <Collapsible.Root className="trace">
+    <Collapsible.Trigger className="pill">
+      {tools.some(tool => tool.ok === false) ? <CircleAlert size={17}/> : <Check size={17}/>}
+      {tools.length} tool {tools.length === 1 ? 'call' : 'calls'} <ChevronDown size={17}/>
+    </Collapsible.Trigger>
+    <Collapsible.Content>
+      <ol>{tools.map((tool,index) => <li key={index}>{tool.name} · {tool.ok === undefined ? 'Running' : tool.ok ? 'Complete' : 'Rejected'}</li>)}</ol>
+    </Collapsible.Content>
+  </Collapsible.Root>
+}
+
+const photos: [RegExp,string][] = [
+  [/dosa/i,'dosa'], [/pav bhaji/i,'pav'], [/chilli paneer|manchurian/i,'chilli'],
+  [/chicken biryani/i,'biryani'], [/idli|vada/i,'idli'], [/thali|paratha|chole/i,'thali'],
+  [/chaat|puri|bhel/i,'chaat'], [/noodle/i,'noodles'], [/salad|sprouts/i,'salad'],
+  [/paneer/i,'paneer'], [/chicken/i,'chicken'], [/rice|veg dum biryani/i,'rice'],
+  [/prawn/i,'prawn'], [/gulab/i,'jamun'], [/roll/i,'roll'], [/khichdi|upma/i,'khichdi']
+]
+export function FoodPhoto({name}: {name:string}) {
+  const photo = photos.find(([pattern]) => pattern.test(name))
+  return photo ? <img alt="" src={'/food/'+photo[1]+'.jpg'}/> : <div className="food-fallback"><img alt="" src="/genie.png"/></div>
+}
+
+export function Recommendations({items, cart, disabled, choose}: {
+  items:Recommendation[]; cart:Cart; disabled:boolean; choose:(dish:Recommendation)=>void
+}) {
+  return <div className="cards">{items.map((dish,index) => {
+    const selected = cart.items.some(item => item.dish_id === dish.dish_id)
+    return <motion.article key={dish.dish_id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}}
+      transition={{delay:index*.05,duration:.2}} className={selected ? 'dish selected' : 'dish'}>
+      <div className="photo"><FoodPhoto name={dish.name}/>{selected && <span><Check size={16}/>In cart</span>}</div>
+      <div className="dish-content">
+        <h3><i className={dish.veg_type} aria-label={dish.veg_type}/>{dish.name}</h3>
+        <small>{dish.restaurant} · {dish.eta_minutes} min · ★ {dish.rating}</small>
+        <div className="price"><b>₹{dish.price}</b>
+          <button aria-label={selected ? 'In cart' : 'Select '+dish.name} disabled={selected || disabled} onClick={()=>choose(dish)}>{selected ? <Check/> : '+'}</button>
+        </div>
+        <details><summary>Why this dish?</summary><ul>{dish.checks.map(check => <li key={check}>{check}</li>)}</ul></details>
+      </div>
+    </motion.article>
+  })}</div>
+}

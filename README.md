@@ -46,7 +46,7 @@ These are measured results for the provided fixtures, separate from the hidden t
 | Task success | 34/40 (85%) |
 | Intents with a recorded constraint violation | 0/40 |
 | Mean MCP tool calls per intent | 3.98 |
-| Mean end-to-end latency per intent | 0.252 s |
+| Mean end-to-end latency per intent | 0.227 s |
 | Total model cost | US$0.00 |
 
 The script creates a fresh user per fixture. It sends the original text to the

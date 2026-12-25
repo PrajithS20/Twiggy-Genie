@@ -72,6 +72,9 @@ class Line(MenuItem):
 
 class Cart(BaseModel):
     restaurant_id: str | None
+    restaurant: str | None = None
+    version: int = 0
+    contributors: list[str] = Field(default_factory=list)
     items: list[Line]
     total: int
     budget: int
@@ -211,8 +214,17 @@ def cart(db, user):
     total = sum(line.subtotal for line in lines)
     if total > profile.budget:
         raise HTTPException(409, "Cart exceeds your budget")
+    invites = db.scalars(
+        select(GroupInvite).where(
+            GroupInvite.host_id == user.id, GroupInvite.expires_at > time.time()
+        )
+    )
+    contributors = sorted({name for invite in invites for name in (invite.contributors or [])})
     return Cart(
+        contributors=contributors,
         restaurant_id=restaurant_id,
+        restaurant=restaurant.name if restaurant_id else None,
+        version=user.cart_version,
         items=lines,
         total=total,
         budget=profile.budget,
@@ -226,7 +238,14 @@ def view_cart(user_id: str) -> Cart:
 
 
 def change_cart(
-    user_id: str, dish_id: str, quantity: int, *, add=False, replace_id=None, invite_id=None
+    user_id: str,
+    dish_id: str,
+    quantity: int,
+    *,
+    add=False,
+    replace_id=None,
+    invite_id=None,
+    contributor=None,
 ) -> Cart:
     with write_session() as db:
         user = db.get(User, user_id, with_for_update=True)
@@ -239,6 +258,8 @@ def change_cart(
                 raise HTTPException(404, "This group order has ended")
             if dish.restaurant_id != invite.restaurant_id:
                 raise HTTPException(409, "Choose a dish from the shared restaurant")
+            if contributor:
+                invite.contributors = sorted(set(invite.contributors or []) | {contributor})
         if replace_id and replace_id != dish_id:
             old = db.get(CartItem, (user_id, replace_id))
             if not old:

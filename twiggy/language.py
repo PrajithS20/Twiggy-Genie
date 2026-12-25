@@ -162,6 +162,13 @@ def parse(text: str) -> Intent:
         "",
         result.query,
     )
+    # Retain explicit unavailable dishes even when a generic filter also matches.
+    unavailable = re.search(
+        r"\b(pizzas?|burgers?|sushi|ramen|pasta|lasagna|sandwich(?:es)?|tacos?|burritos?|shawarma|momos?|hot dogs?|steak|falafel|waffles?|pancakes?)\b",
+        words,
+    )
+    if unavailable and not re.search(r"\b(?:no|without|avoid|except)\s+" + unavailable[0], words):
+        result.query = unavailable[0]
     if result.query in {"egg", "prawn", "fish"} and any(
         x in result.allergens for x in ("egg", "shellfish")
     ):
@@ -240,6 +247,8 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
     model.min_spice = max(local.min_spice, model.min_spice)
     model.max_spice = min(local.max_spice, model.max_spice)
     model.quantity = local.quantity or model.quantity
+    if local.query and not model.query:
+        model.query = local.query
     if local.action != "find":
         model.action = local.action
     return (

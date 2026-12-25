@@ -2,11 +2,14 @@ export type Profile = {
   city: string; diet: string; budget: number; address: string; allergens: string[]
   lat?: number | null; lng?: number | null
 }
-export type Item = { name: string; dish_id: string; quantity: number; subtotal: number; price: number; eta_minutes: number }
-export type Cart = { items: Item[]; total: number; budget: number; eta_minutes: number; restaurant_id: string | null }
-export type Order = { order_id: string; status: string; cart: Cart }
-export type Reply = { type: 'done'; status: string; reply: string; cart: Cart; order: Order | null; mode: string }
-export type Event = Reply | { type: 'tool'; name: string } | {type: 'text'; text: string} | {type: 'error'; reply: string}
+export type Dish = { name: string; dish_id: string; price: number; eta_minutes: number; rating: number; veg_type: string; allergens: string[]; spice_level: number }
+export type Item = Dish & { quantity: number; subtotal: number }
+export type Recommendation = Dish & {restaurant: string; checks: string[]}
+export type Cart = { items: Item[]; total: number; budget: number; eta_minutes: number; restaurant_id: string | null; restaurant?: string; version: number; contributors?: string[] }
+export type Order = { order_id: string; status: string; cart: Cart; placed_at: number }
+export type Reply = { type: 'done'; status: string; reply: string; cart: Cart; order: Order | null; mode: string; recommendations: Recommendation[]; has_more: boolean; alternative: boolean; limit: number }
+export type Event = Reply | { type: 'tool'; name: string } | {type: 'tool_result'; name: string; ok: boolean} | {type: 'text'; text: string} | {type: 'error'; reply: string}
+export type Selection = {dish_id?: string; order_id?: string; more?: boolean}
 
 export async function api<T>(path: string, token = '', body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -38,10 +41,10 @@ export async function track(token: string, id: string, signal: AbortSignal, upda
   }
 }
 
-export async function chat(token: string, text: string, onEvent: (event: Event) => void) {
+export async function chat(token: string, text: string, onEvent: (event: Event) => void, selection?: Selection) {
   const response = await fetch('/api/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-    body: JSON.stringify({text})
+    body: JSON.stringify({text, ...selection})
   })
   if (!response.ok || !response.body) throw new Error('Check your connection and sign in again if needed.')
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()

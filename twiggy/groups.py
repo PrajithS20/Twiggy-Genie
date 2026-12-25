@@ -17,6 +17,7 @@ router = APIRouter(prefix="/api/groups")
 class Choice(BaseModel):
     dish_id: str
     quantity: int = Field(ge=1, le=100, strict=True)
+    name: str | None = Field(None, max_length=40)
 
 
 class GroupMenu(BaseModel):
@@ -24,6 +25,7 @@ class GroupMenu(BaseModel):
     dishes: list[MenuItem]
     total: int
     expires_at: int
+    contributors: list[str]
 
 
 @router.post("")
@@ -70,6 +72,7 @@ def available(db, code, guest):
         dishes=eligible,
         total=current.total,
         expires_at=invite.expires_at,
+        contributors=invite.contributors or [],
     )
 
 
@@ -86,5 +89,12 @@ def contribute(code: str, user: UserID, choice: Choice):
         selected = next((d for d in menu.dishes if d.dish_id == choice.dish_id), None)
         if not selected or selected.price * choice.quantity > db.get(User, user).profile["budget"]:
             raise HTTPException(409, "This dish is unavailable for your group or your preferences")
-    current = change_cart(invite.host_id, choice.dish_id, choice.quantity, add=True, invite_id=code)
+    current = change_cart(
+        invite.host_id,
+        choice.dish_id,
+        choice.quantity,
+        add=True,
+        invite_id=code,
+        contributor=(choice.name or "").strip(),
+    )
     return {"total": current.total}

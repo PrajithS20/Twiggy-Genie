@@ -86,6 +86,7 @@ class GroupInvite(Base):
     host_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"))
     expires_at: Mapped[int]
+    contributors: Mapped[list[str] | None] = mapped_column(JSON)
 
 
 class Conversation(Base):

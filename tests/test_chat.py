@@ -1,10 +1,33 @@
 import json
 
+import httpx
 from conftest import token
 
 
-def message(client, headers, text):
-    response = client.post("/api/chat", headers=headers, json={"text": text})
+def test_gemini_intent_cannot_authorize_order(client, profile, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+
+    async def interpret_request(self, url, **kwargs):
+        assert kwargs["headers"]["x-goog-api-key"] == "test-only"
+        assert kwargs["json"]["tools"][0]["functionDeclarations"][0]["name"] == "interpret_order"
+        return httpx.Response(200, request=httpx.Request("POST", url), json={
+            "candidates": [{"content": {"parts": [{"functionCall": {
+                "name": "interpret_order", "args": {"action": "find", "query": "dosa"}
+            }}]}}],
+            "usageMetadata": {"promptTokenCount": 15, "totalTokenCount": 25},
+        })
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", interpret_request)
+    headers = token(client, profile)
+    reply = message(client, headers, "Get a quick bite under 300")
+    assert reply["mode"] == "gemini-3.1-flash-lite"
+    assert reply["input_tokens"] == 15 and reply["output_tokens"] == 10
+    assert reply["status"] == "preview" and reply["cart"]["total"] <= 300
+    assert client.get("/api/orders", headers=headers).json() == []
+
+
+def message(client, headers, text, **selection):
+    response = client.post("/api/chat", headers=headers, json={"text": text, **selection})
     assert response.is_success
     events = [
         json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")
@@ -13,6 +36,30 @@ def message(client, headers, text):
     assert any(event["type"] == "tool" for event in events)
     assert any(event["type"] == "text" for event in events)
     return events[-1]
+
+
+def test_recommendations_and_unavailable_dish(client, profile, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = token(client, profile)
+    first = message(client, headers, "spicy pizza under ₹300")
+    assert first["status"] == "refuse" and not first["cart"]["items"]
+    assert "pizza" in first["reply"]
+    choices = message(client, headers, "show alternatives")
+    assert choices["status"] == "options" and not choices["cart"]["items"]
+    assert len(choices["recommendations"]) == 3
+    for dish in choices["recommendations"]:
+        assert dish["price"] <= 300 and dish["spice_level"] >= 4
+        assert "peanut" not in dish["allergens"] and dish["checks"]
+    choice = choices["recommendations"][1]
+    chosen = message(client, headers, "select this", dish_id=choice["dish_id"])
+    assert chosen["cart"]["items"][0]["dish_id"] == choice["dish_id"]
+    assert chosen["status"] == "preview"
+    assert message(client, headers, "yes")["status"] == "placed"
+    orders = client.get("/api/orders", headers=headers).json()
+    assert len(orders) == 1
+    assert client.get("/api/orders", headers=token(client, profile)).json() == []
+    repeated = message(client, headers, "repeat this order", order_id=orders[0]["order_id"])
+    assert repeated["status"] == "preview"
 
 
 def test_chat_order(client, profile, monkeypatch):

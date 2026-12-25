@@ -24,6 +24,12 @@ web = Path(__file__).resolve().parents[1] / "web" / "dist"
 
 if web.is_dir():
     app.mount("/assets", StaticFiles(directory=web / "assets"), name="assets")
+    if (web / "food").is_dir():
+        app.mount("/food", StaticFiles(directory=web / "food"), name="food")
+
+    @app.get("/genie.png", include_in_schema=False)
+    def mascot():
+        return FileResponse(web / "genie.png")
 
     @app.get("/", include_in_schema=False)
     def index():

@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
 import { Users, Copy } from 'lucide-react'
-import { api, type Item } from './api'
+import { api, type Dish } from './api'
 
-type Menu = {restaurant: string; total: number; dishes: Item[]}
+type Menu = {restaurant: string; total: number; dishes: Dish[]; contributors: string[]}
 
 export function GroupOrder({token,code}: {token:string;code:string}) {
   const [menu, setMenu] = useState<Menu>()
   const [message,setMessage] = useState('')
   const [busy,setBusy] = useState(false)
+  const [name,setName] = useState('')
   async function refresh() {
     try {
       setMenu(await api<Menu>('groups/' + code, token))
@@ -19,10 +20,10 @@ export function GroupOrder({token,code}: {token:string;code:string}) {
 
   useEffect(() => { void refresh() },[token,code])
 
-  async function add(dish: Item) {
+  async function add(dish: Dish) {
     setBusy(true)
     try {
-      await api('groups/'+code+'/items', token, {dish_id:dish.dish_id,quantity:1})
+      await api('groups/'+code+'/items', token, {dish_id:dish.dish_id,quantity:1,name})
       setMessage('Added ' + dish.name + ' to the group order.')
     } catch (e) {
       setMessage((e as Error).message)
@@ -34,11 +35,13 @@ export function GroupOrder({token,code}: {token:string;code:string}) {
 
   return <section className="group">
     <h2><Users size={20}/> Join a group order</h2>
+    <label>Your name<input value={name} maxLength={40} onChange={event => setName(event.target.value)} placeholder="Name for the host"/></label>
+    {!!menu?.contributors.length && <p>Contributors · {menu.contributors.join(', ')}</p>}
     {menu && <p>{menu.restaurant} · Group total ₹{menu.total}. The host will review and place the order.</p>}
     {message && <p role="status">{message}</p>}
     {menu && !menu.dishes.length && <p>No more dishes fit the group budget and your preferences.</p>}
     {menu?.dishes.map(dish => <div className="choice" key={dish.dish_id}>
-      <span>{dish.name} · ₹{dish.price}</span><button disabled={busy} onClick={() => add(dish)}>Add one</button>
+      <span>{dish.name} · ₹{dish.price}</span><button disabled={busy || !name.trim()} onClick={() => add(dish)}>Add one</button>
     </div>)}
     <a href="/">Return to your own cart</a>
   </section>

@@ -22,6 +22,11 @@ The API documentation is at `/docs`. Rebuild the web bundle after changing the f
 
 ## Chat and deployment
 
+The [live Genie app](https://twiggy-genie-5s3h.onrender.com/) runs on Render
+with Neon PostgreSQL. Connect a Streamable HTTP client to
+https://twiggy-genie-5s3h.onrender.com/mcp using the bearer token from
+the [test identity endpoint](#test-identity) on the same host.
+
 Set `GEMINI_API_KEY` in the server environment to enable Gemini 3.1 Flash-Lite
 intent extraction. Without a key, Genie uses a local rules-based language parser.
 The `mode` field in each completed chat event identifies the interpreter. Model
@@ -38,9 +43,21 @@ with `scripts/start.sh`. Supply a PostgreSQL connection string as `DATABASE_URL`
 and the Gemini key in the hosting dashboard. Use a dedicated database. The startup
 script migrates and seeds it before serving traffic. The free web service can take
 about a minute to wake up after inactivity. Verify the deployed service using
-`uv run python scripts/check_mcp.py https://YOUR-SERVICE.onrender.com`.
+`uv run python scripts/check_mcp.py https://twiggy-genie-5s3h.onrender.com`.
 
 ## Evaluation
+
+The [first Render run](render-results.json) passed 33 of 40. After normalizing
+combined cuisine labels from Gemini, the [live retest](render-retest.json)
+passed 34 of 40, including the Chennai chicken biryani request (case 36).
+Gemini handled all 40 initial requests. The retest recorded zero constraint
+violations, 3.98 mean tool calls, 4.991 seconds mean latency per case and
+US$0.005955 estimated model cost for the saved cases. The six misses match
+the catalogue limitations described below.
+
+```sh
+uv run python scripts/evaluate.py https://twiggy-genie-5s3h.onrender.com --require-gemini --output render-retest.json
+```
 
 Run `uv run python scripts/evaluate.py --output eval-results.json` while the app
 is running. Use a different base URL as the first argument for a remote deployment.

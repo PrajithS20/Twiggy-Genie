@@ -292,8 +292,12 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
         model.query = ""
     if local.cuisine:
         model.cuisine = local.cuisine
-    elif model.cuisine.strip().casefold() == model.query.strip().casefold() and model.query or model.cuisine.lower() in {"vegetarian", "veg", "jain", "gluten free", "indian"}:
-        model.cuisine = ""
+    else:
+        # A model may combine a cuisine and a diet, e.g. "Biryani,Non-veg".
+        # Search accepts one catalogue cuisine. Diet is enforced separately.
+        categories = {part.strip().casefold() for part in model.cuisine.split(",")}
+        matches = categories.intersection((*CUISINES, "biryani", "desserts"))
+        model.cuisine = matches.pop() if len(matches) == 1 else ""
     if model.action in ("ask", "cart") and (
         local.query
         or local.cuisine

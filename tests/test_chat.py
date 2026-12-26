@@ -21,7 +21,11 @@ def test_gemini_intent_cannot_authorize_order(client, profile, monkeypatch):
                                 {
                                     "functionCall": {
                                         "name": "interpret_order",
-                            "args": {"action": "find", "query": "dosa", "cuisine": "dosa"},
+                                        "args": {
+                                            "action": "find",
+                                            "query": "dosa",
+                                            "cuisine": "dosa",
+                                        },
                                     }
                                 }
                             ]
@@ -51,6 +55,26 @@ def message(client, headers, text, **selection):
     assert any(event["type"] == "tool" for event in events)
     assert any(event["type"] == "text" for event in events)
     return events[-1]
+
+
+def test_gemini_combined_cuisine_and_diet(client, profile, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+
+    async def simulate(self, url, **kwargs):
+        args = {"action": "find", "query": "chicken biryani", "cuisine": "Biryani,Non-veg"}
+        call = {"name": "interpret_order", "args": args}
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={"candidates": [{"content": {"parts": [{"functionCall": call}]}}]},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", simulate)
+    headers = token(client, {**profile, "city": "Chennai", "diet": "nonveg", "allergens": []})
+    result = message(client, headers, "chicken biryani for two")
+    assert result["status"] == "preview"
+    assert result["cart"]["items"][0]["quantity"] == 2
+    assert result["cart"]["total"] <= 500
 
 
 def test_gemini_timeout_retry_preserves_diet_and_budget(client, profile, monkeypatch):

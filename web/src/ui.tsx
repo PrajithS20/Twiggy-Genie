@@ -3,7 +3,7 @@ import * as Collapsible from '@radix-ui/react-collapsible'
 import { Check, ChevronDown, CircleAlert, X } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import { type Recommendation, type Cart, type Sort, type Item } from './api'
+import { type Recommendation, type Cart, type Item } from './api'
 
 // Local shadcn-style primitives keep the focus trap, keyboard navigation and ARIA states.
 export function Modal({title, children, close}: {title:string; children:ReactNode; close:()=>void}) {
@@ -67,10 +67,10 @@ export function Breakdown({items}: {items:Item[]}) {
   </div>)}</div>
 }
 
-export function Recommendations({items, cart, disabled, choose, sort, historical}: {
-  items:Recommendation[]; cart:Cart; disabled:boolean; choose:(dish:Recommendation)=>void; sort:(value:Sort)=>void; historical:boolean
+export function Recommendations({items, cart, disabled, choose, historical}: {
+  items:Recommendation[]; cart:Cart; disabled:boolean; choose:(dish:Recommendation)=>void; historical:boolean
 }) {
-  return <><div className="cards">{items.map((dish,index) => {
+  return <div className="cards">{items.map((dish,index) => {
     const selected = cart.items.some(item => item.dish_id === dish.dish_id)
     return <motion.article key={dish.dish_id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}}
       transition={{delay:index*.05,duration:.2}} className={selected ? 'dish selected' : 'dish'}>
@@ -86,12 +86,4 @@ export function Recommendations({items, cart, disabled, choose, sort, historical
       </div>
     </motion.article>
   })}</div>
-  {!disabled && <label className="sort-options">Compare by
-    <select value="" onChange={e=>sort(e.target.value as Sort)}>
-      <option value="" disabled>Choose a ranking</option>
-      <option value="match">Best match</option><option value="cheap">Cheapest</option>
-      <option value="fast">Fastest</option><option value="rating">Highest rated</option>
-      <option value="mild">Less spicy</option>
-    </select>
-  </label>}</>
 }

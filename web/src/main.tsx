@@ -99,7 +99,12 @@ function GenieApp() {
   }, [panel,token])
 
   useEffect(() => {
-    if (history.current) history.current.scrollTop = history.current.scrollHeight
+    const pane = history.current
+    if (!pane) return
+    const latest = pane.lastElementChild
+    if (!latest) return
+    const top = latest.getBoundingClientRect().top - pane.getBoundingClientRect().top
+    pane.scrollTop = Math.min(pane.scrollHeight - pane.clientHeight, pane.scrollTop + top)
   }, [turns])
 
   useEffect(() => {
@@ -216,7 +221,7 @@ function GenieApp() {
     <header>
       <div className="brand"><img src="/genie.png" alt=""/>Twiggy Genie</div>
       {profile && <div className="account">
-        <button className="place" disabled={busy} onClick={profileButton}><MapPin size={23}/>{[profile.address,profile.city].filter(Boolean).join(', ')}<ChevronDown size={18}/></button>
+        <button className="place" disabled={busy} onClick={profileButton}><MapPin size={18}/><span>{[profile.address,profile.city].filter(Boolean).join(', ')}</span><ChevronDown size={16}/></button>
         <button disabled={busy} onClick={()=>setPanel('Orders')}><History size={23}/>Orders</button>
         {!group && <button className="pill" onClick={()=>setPanel('Group order')}><Users size={22}/>Group order</button>}
         <button className="avatar" aria-label="Account" onClick={()=>setPanel('Account')}>{profile.city[0]}</button>
@@ -239,7 +244,7 @@ function GenieApp() {
           <div className="history" ref={history} role="log">
             {!turns.length && <div className="intro">
               <img src="/genie.png" alt=""/>
-              <h3>What would you like to order?</h3>
+              <h3>Try asking Genie</h3>
               <div className="suggestions">{prompts.map(prompt => <button className="pill" key={prompt} onClick={() => send(prompt)} disabled={busy}>{prompt}</button>)}</div>
               {memory?.count ? <div className="suggestions">
                 <button className="pill" onClick={() => send('My usual')} disabled={busy}>My usual</button>
@@ -254,8 +259,18 @@ function GenieApp() {
               <div className="response"><Trace tools={turn.tools} status={turn.status}/>
                 <div className="reply">{turn.answer || (busy && i === turns.length-1 ? 'Checking…' : '')}</div>
               </div>
-              {turn.result?.recommendations.length ? <Recommendations items={turn.result.recommendations} cart={i === turns.length-1 ? cart : turn.result.cart} historical={i !== turns.length-1} disabled={busy || i !== turns.length-1 || turn.result.cart.version !== cart.version} choose={dish=>send('Select '+dish.name,{dish_id:dish.dish_id})} sort={sort=>send('Compare by '+({match:'best match',cheap:'price',fast:'delivery time',rating:'rating',mild:'mildness'}[sort]),{sort})}/> : null}
+              {turn.result?.recommendations.length ? <Recommendations items={turn.result.recommendations} cart={i === turns.length-1 ? cart : turn.result.cart} historical={i !== turns.length-1} disabled={busy || i !== turns.length-1 || turn.result.cart.version !== cart.version} choose={dish=>send('Select '+dish.name,{dish_id:dish.dish_id})}/> : null}
               {i === turns.length-1 && !busy && <div className="suggestions">
+                {!!turn.result?.recommendations.length && turn.result.cart.version === cart.version &&
+                  <select className="sort-options" aria-label="Compare by" value="" onChange={event=>{
+                    const sort = event.target.value as Selection['sort']
+                    send('Compare by ' + event.target.selectedOptions[0].text, {sort})
+                  }}>
+                    <option value="" disabled>Compare by</option>
+                    <option value="match">Best match</option><option value="cheap">Cheapest</option>
+                    <option value="fast">Fastest</option><option value="rating">Highest rated</option>
+                    <option value="mild">Less spicy</option>
+                  </select>}
                 {turn.result?.alternative && !turn.result.recommendations.length && <button className="pill" onClick={()=>send('Show alternatives')}>Show alternatives</button>}
                 {turn.result?.recommendations.length && cart.items.length ? <button className="pill" onClick={()=>send('Make it milder')}><Settings2 size={18}/>Make it milder</button> : null}
                 {turn.result?.has_more && <button className="pill" onClick={()=>send('Show more options',{more:true})}><LayoutGrid size={18}/>Show more options</button>}
@@ -273,7 +288,7 @@ function GenieApp() {
         <aside className={mobileCart ? 'expanded' : ''}>
           <button className="mobile-cart" aria-expanded={mobileCart} onClick={()=>setMobileCart(!mobileCart)}><ShoppingBag/>Your cart · ₹{cart.total}<ChevronDown/></button>
           <section className="cart">
-            <h2><ShoppingBag size={31}/>Your cart <span>{cart.items.reduce((sum,item)=>sum+item.quantity,0)}</span></h2>
+            <h2><ShoppingBag size={21}/>Your cart <span>{cart.items.reduce((sum,item)=>sum+item.quantity,0)}</span></h2>
             {cart.restaurant && <div className="store"><Store/>{cart.restaurant}</div>}
             {!cart.items.length ? <p className="empty">Your cart is empty.</p> : <>
               {cart.items.map(item => <div className="item" key={item.dish_id}>

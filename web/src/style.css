@@ -245,4 +245,26 @@ dialog .profile-form { margin: 0; border: 0 }
 .call-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:10px }
 .call-actions .end-call { border-color:#e4b9b3; color:#922f26; background:#fff5f3 }
 .voice-call .suggestions { justify-content:center; margin-top:0 }
+.call-layout { width:min(95%,1480px); grid-template-columns:minmax(0,1fr) minmax(245px,295px) minmax(265px,295px); grid-template-areas:"chat cart call"; gap:16px }
+.call-layout.call-left { grid-template-columns:minmax(265px,295px) minmax(0,1fr) minmax(245px,295px); grid-template-areas:"call chat cart" }
+.call-layout .chat { grid-area:chat }
+.call-layout aside { grid-area:cart }
+.call-dock { grid-area:call; max-height:calc(100dvh - 100px); overflow:auto; background:#fff; border:1px solid var(--border); border-radius:16px; padding:12px }
+.call-heading { display:flex; align-items:center; flex-wrap:wrap; gap:5px }
+.call-heading h2 { flex:1; white-space:nowrap; font-size:15px; letter-spacing:0 }
+.call-heading .pill { font-size:11px; padding:5px 7px }
+@media (max-width:1000px) {
+  .workspace.call-layout { width:min(94%,920px); grid-template-columns:minmax(0,1fr) minmax(245px,275px); grid-template-areas:"chat call" "cart call" }
+  .workspace.call-layout.call-left { grid-template-columns:minmax(245px,275px) minmax(0,1fr); grid-template-areas:"call chat" "call cart" }
+  .call-layout .chat { height:clamp(345px,55dvh,520px); min-height:0 }
+}
+@media (max-width:810px) {
+  .call-layout aside { position:static; width:auto; max-height:none; border:1px solid var(--border); box-shadow:none; border-radius:16px }
+}
+@media (max-width:640px) {
+  .workspace.call-layout,.workspace.call-layout.call-left { display:flex; flex-direction:column; width:92% }
+  .call-dock { order:-1; width:100%; max-height:46dvh }
+  .call-layout .chat,.call-layout aside { width:100% }
+  .call-heading .dock-side { display:none }
+}
 

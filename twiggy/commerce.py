@@ -1,6 +1,7 @@
 import math
 import secrets
 import time
+from contextlib import nullcontext
 from typing import Literal
 
 from fastapi import HTTPException
@@ -338,8 +339,9 @@ def change_cart(
     guest_id=None,
     rules: CartRules | None = None,
     change_spice=False,
+    session=None,
 ) -> Cart:
-    with write_session() as db:
+    with write_session() if session is None else nullcontext(session) as db:
         user = db.get(User, user_id, with_for_update=True)
         dish = db.get(Dish, dish_id)
         if not dish:
@@ -401,6 +403,23 @@ def change_cart(
                     GroupInvite.host_id == user_id,
                     GroupInvite.restaurant_id != current.restaurant_id,
                 )
+            )
+        return current
+
+
+class CartAddition(BaseModel):
+    dish_id: str
+    quantity: int = Field(ge=1, le=100, strict=True)
+
+
+def add_bundle(user_id: str, items: list[CartAddition], rules: CartRules, expected_version: int):
+    with write_session() as db:
+        user = db.get(User, user_id, with_for_update=True)
+        if user.cart_version != expected_version:
+            raise HTTPException(409, "Your cart changed. Ask for the dishes again.")
+        for line in items:
+            current = change_cart(
+                user_id, line.dish_id, line.quantity, add=True, rules=rules, session=db
             )
         return current
 

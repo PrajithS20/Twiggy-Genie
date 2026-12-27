@@ -28,6 +28,9 @@ You can choose a suggested dish by saying “first”, “second”, or “third
 The usual cart review and explicit checkout confirmation apply in the call.
 Genie speaks a short conversational reply using Gemini speech when the
 configured key supports it. The browser's English voice handles fallback.
+Move the call panel to either side on desktop or minimize it while checking
+the cart. You can request multiple named dishes in one turn. Genie adds them
+together when one restaurant can fulfill the request within the cart limits.
 Microphone support and the available device voices depend on the browser.
 
 The [live Genie app](https://twiggy-genie-5s3h.onrender.com/) runs on Render

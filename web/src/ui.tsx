@@ -22,7 +22,7 @@ export function Modal({title, children, close}: {title:string; children:ReactNod
 export type ToolCall = { name:string; ok?:boolean; args:object; result?:object; ms?:number }
 const descriptions:Record<string,string> = {
   view_cart:'Read your cart and limits', search_restaurants:'Checked open restaurants and matching dishes',
-  add_to_cart:'Added a dish', update_cart:'Updated the cart', preview_order:'Prepared the order preview',
+  add_to_cart:'Added a dish', add_bundle_to_cart:'Added the dishes together', update_cart:'Updated the cart', preview_order:'Prepared the order preview',
   place_order:'Placed the order', track_order:'Checked delivery status', cancel_order:'Cancelled the order'
 }
 export function Trace({tools,status}: {tools:ToolCall[];status:string}) {

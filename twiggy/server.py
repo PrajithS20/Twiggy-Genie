@@ -132,6 +132,16 @@ async def update_cart(
 
 
 @mcp.tool()
+async def add_bundle_to_cart(
+    items: Annotated[list[commerce.CartAddition], Field(min_length=2, max_length=6)],
+    rules: commerce.CartRules,
+    expected_version: int,
+) -> commerce.Cart:
+    """Add several dishes together. If any dish fails the cart checks, add none."""
+    return await execute(commerce.add_bundle, items, rules, expected_version)
+
+
+@mcp.tool()
 async def view_cart() -> commerce.Cart:
     """Return the current user's cart, total in INR, and delivery estimate."""
     return await execute(commerce.view_cart)

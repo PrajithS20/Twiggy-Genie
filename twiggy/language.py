@@ -38,6 +38,12 @@ FOODS = re.compile(
 
 def dish_query(words):
     """Keep the complete dish name, including a number used as part of a name."""
+    if re.search(r"\b(?:chicken tandoori|tandoori chicken)\b", words):
+        return "tandoori chicken"
+    if re.search(r"\b(?:fry|fried) items\b|\bfried food\b", words):
+        return "fried"
+    if re.search(r"\bdry (?:items|food|dishes)\b", words):
+        return "dry"
     specific = re.search(
         r"\b(?:chicken|paneer|gobi|mutton|fish|egg|prawn|veg)[ -](?:\d{1,3}|curry|fry|burger|tikka|"
         r"sandwich|pizza|kebab|kabab|noodles|fried rice|masala|gravy|soup|wrap|momos?)\b",
@@ -50,6 +56,18 @@ def dish_query(words):
         return exact[0]
     match = FOODS.search(words)
     return match[0] if match else ""
+
+
+def dish_requests(text):
+    """Recognize coordinated dish requests while leaving single-dish modifiers intact."""
+    if re.search(r"\b(?:swap|replace|remove|make it|make that)\b", text, re.IGNORECASE):
+        return []
+    clauses = re.split(r"\s+(?:and|plus|along with|as well as)\s+|,\s+", text, flags=re.IGNORECASE)
+    parts = [(parse(clause), browsing(clause)) for clause in clauses]
+    names = [request for request, _ in parts if request.query]
+    if len(names) < 2:
+        return []
+    return [(request, browse) for request, browse in parts if request.query]
 
 
 def browsing(text):

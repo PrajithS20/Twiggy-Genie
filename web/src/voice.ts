@@ -88,7 +88,10 @@ export function spokenReply(reply:Reply) {
   const more = cart.items.length > 3 ? ', plus '+(cart.items.length-3)+' more dishes' : ''
   const options = list.format(reply.recommendations.slice(0,3).map(d=>d.name))
   switch (reply.status) {
-    case 'preview': return 'I’ve got '+dishes+more+' for '+rupees(cart.total)+'. Delivery should take '+minutes(cart.eta_minutes)+'. Would you like me to place that order?'
+    case 'preview': {
+      const notes = reply.reply.split('\n').filter(line=>/ is available for |couldn’t find/i.test(line))
+      return [...notes.map(words),'I’ve got '+dishes+more+' for '+rupees(cart.total)+'. Delivery should take '+minutes(cart.eta_minutes)+'. Would you like me to place that order?'].join(' ')
+    }
     case 'reconfirm': return 'That comes to '+rupees(cart.total)+', which is over two thousand. Should I go ahead? Please confirm once more.'
     case 'placed': return 'You’re all set! I placed your order. I’ll keep you posted as it gets on its way.'
     case 'declined': return 'Of course. I’ll leave it in your cart.'
@@ -100,6 +103,7 @@ export function spokenReply(reply:Reply) {
       return words(options ? reason+' I can offer '+options+'. Which sounds good?' : reply.reply)
     }
     case 'info': return words(reply.reply.split(/(?<=\.)\s/).slice(0,1).join(' '))
+    case 'availability': return words(reply.reply)
     default: return words(reply.reply)
   }
 }

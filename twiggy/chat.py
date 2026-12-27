@@ -22,12 +22,18 @@ from . import memory
 from .auth import UserID, bearer, digest
 from .commerce import CartRules, MenuItem
 from .db import Conversation, Order, Session, User
-from .language import Intent, browsing, interpret, parse
+from .language import Intent, browsing, dish_requests, interpret, parse
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
 YES = {"yes", "yes please", "yes, please", "haan", "ha", "han", "ji haan", "yes confirm"}
 NO = {"no", "no thanks", "nahi", "nahin", "stop", "don't order", "do not order"}
+CHECKOUT = re.compile(
+    r"(?:(?:yes|yeah|sure|okay|ok|nothing|haan)\s+)*"
+    r"(?:i already ordered everything\s+)?(?:(?:just|please)\s+)*"
+    r"(?:place (?:(?:the|my|this) )?order|place it|confirm (?:the |my |this )?order|(?<= )order)"
+    r"(?:\s+please)?"
+)
 
 
 class Message(BaseModel):
@@ -217,6 +223,93 @@ class Genie:
         if change_spice:
             current.min_spice, current.max_spice = 0, 5
         return current.tighten(CartRules.model_validate(intent.model_dump()))
+
+    async def multiple(self, text, requests):
+        if len(requests) > 6:
+            return "ask", "Could you give me up to six dishes per request?"
+        rules = self.rules(parse(text))
+        for intent, _ in requests:
+            rules = rules.tighten(CartRules.model_validate(intent.model_dump()))
+        budget = min(self.cart["budget"], rules.max_total or self.cart["budget"])
+        remaining = budget - self.cart["total"]
+        pending = []
+        available = []
+        notes = []
+        unavailable = False
+        for intent, browse in requests:
+            quantity = intent.quantity or 1
+            # Availability questions use the full limit. Additions must fit the existing cart.
+            maximum = max(1, (budget if browse else remaining) // quantity)
+            search = await self.call(
+                "search_restaurants",
+                dish_name=intent.query,
+                restaurant=intent.restaurant,
+                max_price=maximum,
+                max_eta_minutes=rules.max_eta,
+                min_spice=rules.min_spice,
+                max_spice=rules.max_spice,
+                veg=rules.veg,
+                jain=rules.jain,
+                exclude_allergens=rules.allergens,
+                limit=50,
+            )
+            options = {}
+            for restaurant in search["restaurants"]:
+                dishes = [
+                    d for d in restaurant["dishes"] if rules.allows(MenuItem.model_validate(d))
+                ]
+                if dishes:
+                    options[restaurant["restaurant_id"]] = min(dishes, key=lambda d: d["price"])
+            if not options:
+                notes.append(
+                    f"I couldn’t find {intent.query} in {self.profile['city']} within your limits."
+                )
+                unavailable |= not browse
+            elif browse:
+                best = min(options.values(), key=lambda dish: dish["price"])
+                notes.append(f"{best['name']} is available for ₹{best['price']}.")
+            else:
+                pending.append((quantity, options))
+                available.append(intent.query)
+        if unavailable or not pending:
+            if available:
+                notes.append(
+                    f"I did find {', '.join(available)}. Would you like me to review those for you?"
+                )
+            return ("refuse" if unavailable else "availability"), " ".join(notes)
+        restaurants = set.intersection(*(set(options) for _, options in pending))
+        if self.cart["restaurant_id"]:
+            restaurants &= {self.cart["restaurant_id"]}
+        totals = {
+            restaurant: sum(
+                quantity * options[restaurant]["price"] for quantity, options in pending
+            )
+            for restaurant in restaurants
+        }
+        eligible = [restaurant for restaurant, total in totals.items() if total <= remaining]
+        if not eligible:
+            reason = (
+                "I found the dishes, but they don’t fit together within your remaining budget."
+                if restaurants
+                else "I found the dishes, but they aren’t available together from one restaurant for this cart."
+            )
+            return "refuse", " ".join([*notes, reason, "Which dish would you like to start with?"])
+        restaurant = min(eligible, key=lambda key: (totals[key], key))
+        items = [
+            {"dish_id": options[restaurant]["dish_id"], "quantity": quantity}
+            for quantity, options in pending
+        ]
+        if len(items) == 1:
+            self.cart = await self.call("add_to_cart", **items[0], rules=rules.model_dump())
+        else:
+            self.cart = await self.call(
+                "add_bundle_to_cart",
+                items=items,
+                rules=rules.model_dump(),
+                expected_version=self.cart["version"],
+            )
+        status, reply = await self.preview()
+        return status, "\n".join([*notes, reply])
 
     async def find(self, intent, text, *, cheaper=False, similar_to=None, alternative=False):
         items = self.cart["items"]
@@ -486,10 +579,12 @@ class Genie:
 
     async def turn(self, text):
         normalized = text.lower().strip(" .!?")
+        explicit_checkout = CHECKOUT.fullmatch(re.sub(r"[,!.?]+", " ", normalized).strip())
+        approved = normalized in YES or explicit_checkout
         self.cart = await self.call("view_cart")
         if self.state.get("version") != self.cart["version"]:
             if (
-                normalized in YES
+                approved
                 and self.state.get("preview")
                 and self.cart["group_version"] > self.state.get("version", 0)
             ):
@@ -521,6 +616,10 @@ class Genie:
                 cheaper=self.state.get("cheaper", False),
                 similar_to=self.state.get("similar_to"),
             )
+        if approved and self.state.get("preview"):
+            return await self.approve()
+        if explicit_checkout:
+            return await self.preview()
         if self.state.get("alternative") and normalized in YES | {
             "show alternatives",
             "alternatives",
@@ -547,6 +646,23 @@ class Genie:
         self.state.pop("preview", None)
         if not self.cart["items"]:
             self.state.clear()
+        if re.search(r"\b(?:with|and) (?:a |some )?side\s*di?s?h\b", normalized):
+            return "ask", "What side dish would you like with that?"
+        if re.search(r"\bdry\b.*\b(?:fry|fried)\b", normalized):
+            intent = parse(text)
+            intent.query = "fried"
+            self.state["browsing"] = True
+            self.message.more = True
+            self.state["offset"] = -3
+            if len(self.cart["items"]) == 1:
+                intent.action = "swap"
+            status, reply = await self.find(intent, text)
+            return status, "The menu doesn’t label dishes as dry. " + reply
+        requests = dish_requests(text)
+        if requests and not self.message.order_id:
+            if requests[0][1]:
+                requests = [(intent, True) for intent, _ in requests]
+            return await self.multiple(text, requests)
         if re.search(r"\bsimilar\b.*\byesterday\b", normalized):
             if not self.profile.get("memory", True):
                 return "ask", "Order memory is off. What dish would you like?"

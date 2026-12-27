@@ -42,6 +42,8 @@ function GenieApp() {
   const [listening, setListening] = useState(false)
   const [voice, setVoice] = useState(false)
   const [calling, setCalling] = useState(false)
+  const [callSide, setCallSide] = useState<'left'|'right'>('right')
+  const [callMinimized, setCallMinimized] = useState(false)
   const [callReply, setCallReply] = useState('')
   const [callResult, setCallResult] = useState<Reply>()
   const [speaking, setSpeaking] = useState(false)
@@ -195,6 +197,7 @@ function GenieApp() {
     setDraft('')
     setError('')
     setCallResult(undefined)
+    setCallMinimized(false)
     callActive.current = true
     setCalling(true)
     const greeting = 'Hi, it’s Genie! What are you in the mood for today?'
@@ -218,15 +221,6 @@ function GenieApp() {
     const question = text.trim()
     if (!question || busy || listening || !token) return
     const isCall = callActive.current
-    const confirmed = isCall && /^(?:yes[,. ]+please place (?:it|the order)|confirm(?: the)? order|place (?:it|the order))[.! ]*$/i.test(question)
-    const approval = confirmed || /^(?:yes(?:,? please| confirm)?|haan?|han|ji haan)[.!? ]*$/i.test(question)
-    if (isCall && approval && (!callResult || !['preview','reconfirm'].includes(callResult.status) || callResult.cart.version !== cart?.version)) {
-      const line = 'Let’s review the current cart first. Say “review order” when you’re ready.'
-      setCallReply(line)
-      setDraft('')
-      void speak(line)
-      return
-    }
     const spokenChoice = isCall && !selection && /^(?:option |the )?(first|second|third|one|two|three)(?: option| one)?[.! ]*$/i.exec(question)
     const choiceIndex = spokenChoice ? ['first','second','third','one','two','three'].indexOf(spokenChoice[1].toLowerCase()) % 3 : -1
     const dish = choiceIndex >= 0 && callResult?.cart.version === cart?.version ? callResult?.recommendations[choiceIndex] : undefined
@@ -244,7 +238,7 @@ function GenieApp() {
     setBusy(true)
     setTurns(old => [...old,{question,answer:'',tools:[],status:''}])
     try {
-      await chat(token,confirmed ? 'yes' : isCall && /^review (?:my |the )?order[.! ]*$/i.test(question) ? 'preview order' : question,event => {
+      await chat(token,isCall && /^review (?:my |the )?order[.! ]*$/i.test(question) ? 'preview order' : question,event => {
         if (event.type === 'tool') changeLast(t => ({...t,tools:[...t.tools,{name:event.name,args:event.args}]}))
         if (event.type === 'tool_result') changeLast(t => ({...t,tools:t.tools.map((tool,i) => i === t.tools.length-1 ? {...tool,ok:event.ok,ms:event.ms,result:event.result} : tool)}))
         if (event.type === 'text') changeLast(t => ({...t,answer:t.answer + event.text}))
@@ -305,11 +299,11 @@ function GenieApp() {
       <div className="welcome-art"><h1>What are you craving?</h1><p>Tell Genie your tastes, budget and timing.</p></div>
       <ProfileForm token="" onSave={load}/>
     </div> : <>
-      {group ? <GroupOrder code={group} token={token}/> : <div className="workspace">
+      {group ? <GroupOrder code={group} token={token}/> : <div className={calling && !callMinimized ? 'workspace call-layout call-'+callSide : 'workspace'}>
         <section className="chat">
           <h1>What are you craving?<span aria-hidden="true" className="rays">✦</span></h1>
           <div className="preferences">
-            <button className="pill" disabled={busy} onClick={startCall}><Phone/>Phone call</button>
+            <button className="pill" disabled={busy && !calling} onClick={()=>calling ? setCallMinimized(!callMinimized) : startCall()}><Phone/>{calling ? (callMinimized ? 'Show call' : 'Minimize call') : 'Phone call'}</button>
             <button className="pill" onClick={profileButton}><Leaf/>{diet}</button>
             {allergies && <button className="pill" onClick={profileButton}><ShieldCheck/>No {allergies}</button>}
             <button className="pill" onClick={profileButton}><span className="orange">₹</span>{cart.budget} budget</button>
@@ -403,8 +397,12 @@ function GenieApp() {
             {stages.indexOf(order.status) >= 0 && stages.indexOf(order.status) < 3 && <button disabled={busy} onClick={() => send('cancel order')}>Cancel order</button>}
           </section>}
         </aside>
-      </div>}
-      {calling && <Modal title="Phone call" close={endCall}>
+      {calling && !callMinimized && <section className="call-dock" aria-label="Phone call">
+        <div className="call-heading">
+          <h2><Phone size={16}/>Phone call</h2>
+          <button type="button" className="pill dock-side" onClick={()=>setCallSide(callSide==='right' ? 'left' : 'right')}>Move {callSide==='right' ? 'left' : 'right'}</button>
+          <button type="button" className="pill" onClick={()=>setCallMinimized(true)}>Minimize</button>
+        </div>
         <div className="voice-call">
           <img src="/genie.png" alt=""/>
           <p className="call-status" role="status">{busy ? 'Checking your request…' : listening ? 'Listening…' : speaking ? 'Genie is speaking' : 'In-app call with Genie'}</p>
@@ -422,7 +420,8 @@ function GenieApp() {
             {callResult.recommendations.map(dish=><button type="button" key={dish.dish_id} className="pill" disabled={busy || listening || cart.version !== callResult.cart.version} onClick={()=>send('Select '+dish.name,{dish_id:dish.dish_id})}>{dish.name} · ₹{dish.price}</button>)}
           </div>}
         </div>
-      </Modal>}
+      </section>}
+      </div>}
       {panel && <Modal title={panel} close={()=>setPanel('')}>
         {panel === 'Preferences' && <ProfileForm profile={profile} token={token} onSave={load}/>}
         {panel === 'Account' && <div className="account-menu">

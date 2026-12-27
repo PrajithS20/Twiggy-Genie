@@ -223,3 +223,57 @@ def test_restaurant_name_does_not_match_dish(client, profile):
         assert answer["status"] == "options" and answer["recommendations"]
         assert all(query.split()[-1] in d["name"].lower() for d in answer["recommendations"])
         assert not answer["cart"]["items"]
+
+
+def test_recorded_request_checks_both_dishes(client, profile):
+    headers = token(client, {**profile, "diet": "nonveg"})
+    result = message(
+        client, headers, "No I want a mutton biryani and is there any chicken tandoori available"
+    )
+    assert all(
+        name in result["reply"] for name in ("mutton biryani", "tandoori chicken", "Bengaluru")
+    )
+    assert not result["cart"]["items"]
+    result = message(client, headers, "What about chicken tandoori?")
+    assert "tandoori chicken" in result["reply"] and "other chicken dishes" in result["reply"]
+    assert all("tandoori" not in d["name"].lower() for d in result["recommendations"])
+
+
+@pytest.mark.parametrize(
+    "confirmation",
+    [
+        "Sure please order",
+        "Yes place the order",
+        "Yeah I already ordered everything just place the order",
+        "Nothing Just place the order",
+    ],
+)
+def test_spoken_checkout_confirms_existing_preview(client, profile, confirmation):
+    headers = token(client, profile)
+    assert message(client, headers, "order dosa")["status"] == "preview"
+    assert message(client, headers, confirmation)["status"] == "placed"
+    assert message(client, headers, confirmation)["status"] == "empty"
+    assert len(client.get("/api/orders", headers=headers).json()) == 1
+
+
+def test_bundle_and_fresh_approval(client, profile):
+    headers = token(client, {**profile, "budget": 1200})
+    result = message(client, headers, "I want two dosas and one idli sambar")
+    assert result["status"] == "preview"
+    assert any(d["quantity"] == 2 and "Dosa" in d["name"] for d in result["cart"]["items"])
+    assert any(d["quantity"] == 1 and "Idli Sambar" in d["name"] for d in result["cart"]["items"])
+    assert message(client, headers, "no")["status"] == "declined"
+    assert message(client, headers, "just place the order")["status"] == "preview"
+    assert client.get("/api/orders", headers=headers).json() == []
+    assert message(client, headers, "Sure please order")["status"] == "placed"
+
+
+def test_fried_lookup_and_unspecified_side(client, profile):
+    headers = token(client, {**profile, "diet": "nonveg"})
+    side = message(client, headers, "I would like to eat some chicken with some side dish")
+    assert side["status"] == "ask" and not side["cart"]["items"]
+    result = message(client, headers, "Is there any dry items or fry items?")
+    assert "doesn’t label dishes as dry" in result["reply"]
+    assert result["status"] == "options" and result["recommendations"]
+    assert all("fried" in d["name"].lower() for d in result["recommendations"])
+    assert not result["cart"]["items"]

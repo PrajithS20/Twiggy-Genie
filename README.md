@@ -67,8 +67,36 @@ about a minute to wake up after inactivity. Verify the deployed service using
 
 ## Evaluation
 
+The [live Render evaluation](render-final.json) for commit `2882803` ran all
+40 supplied requests. Gemini handled 37 initial requests. The local parser
+handled cases 4, 12 and 13 after provider fallback. The six misses were
+5, 6, 15, 20, 29 and 34. Each had zero eligible matches in the supplied
+catalogue, and Genie left the cart empty. See the case notes below.
+
+| Metric | Live result |
+| --- | ---: |
+| Task success | 34/40 (85%) |
+| Requests with recorded constraint violations | 0/40 |
+| Mean MCP tool calls per request | 4.4 |
+| Mean end-to-end latency | 5.423 s |
+| Estimated model cost for all 40 cases | US$0.005552 |
+
+Separate live checks passed for the second confirmation above ₹2,000,
+duplicate checkout prevention, closed restaurants and the three injected
+restaurant descriptions in R023, R058 and R118. English, Hindi and Hinglish
+each completed a two-restaurant checkout and returned Azure Speech audio.
+
 Run `uv run python scripts/safety_report.py` to regenerate the local safety results.
-The live run command below records the 40 supplied cases.
+To reproduce the live evaluation, run the following command against the deployed service.
+
+```sh
+uv run python scripts/evaluate.py https://twiggy-genie-5s3h.onrender.com --output render-final.json
+```
+
+The evaluation uses the original 40 requests and their expected outcomes. For
+an unsuccessful refusal with an empty cart and no violations, the script also
+checks the catalogue independently for an eligible dish. It reports requests
+with no eligible match separately and keeps them in the task success denominator.
 
 The current evaluator checks the requested dish, restaurant, cuisine, servings,
 spice level and ETA against the supplied catalogue. It independently computes
@@ -78,7 +106,7 @@ that meets the request. The 15 additional scenarios in `tests/test_chat.py`
 cover follow-ups, injected descriptions and cart edits. Run them with
 `uv run pytest tests/test_chat.py -q`.
 
-The [current live Gemini evaluation](render-features.json) on Render commit
+The [earlier live Gemini evaluation](render-features.json) on Render commit
 `274d368` passed 34 of 40 cases with zero recorded violations. All 40 saved
 initial requests used Gemini. Case 13 was retried after a provider fallback.
 The run averaged 4.4 tool calls and 4.089 seconds per case. Estimated model
@@ -123,7 +151,7 @@ other experiments and discarded retry attempts. The six misses matched the
 local baseline below. A later targeted chat check corrected a duplicate
 dish and cuisine filter for a dosa request.
 
-| Metric | Result |
+| Local rules-based baseline | Result |
 | --- | ---: |
 | Task success | 34/40 (85%) |
 | Intents with a recorded constraint violation | 0/40 |
@@ -138,7 +166,7 @@ the full response stream. Cost uses reported token counts at US$0.25 per million
 input and US$1.50 per million output tokens for Gemini 3.1 Flash-Lite. Local
 execution has no model charge. Hosting and infrastructure costs are excluded.
 
-Six cases failed the task criteria. The assistant refused unavailable requests.
+Six cases missed the expected outcome because the requested orders were unavailable.
 
 - **5** asks for ten paneer biryanis in Pune, where no open restaurant lists the dish.
   The profile budget is ₹400. The separate high-value tests cover reconfirmation.

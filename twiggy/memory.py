@@ -37,7 +37,7 @@ def preferences(user_id):
     if not orders:
         return {"count": 0}
     dishes = Counter(d["name"] for order in orders for d in order.snapshot["items"])
-    restaurants = Counter(o.snapshot["restaurant"] for o in orders)
+    restaurants = Counter(name for order in orders for _, name in restaurants_in(order.snapshot))
     times = Counter(meal(o.placed_at) for o in orders)
     recent = next((o for o in orders if meal(o.placed_at) == meal()), orders[0])
     return {
@@ -52,15 +52,37 @@ def preferences(user_id):
     }
 
 
+def restaurants_in(snapshot):
+    if snapshot.get("deliveries"):
+        return [(d["restaurant_id"], d["restaurant"]) for d in snapshot["deliveries"]]
+    if snapshot.get("restaurant"):
+        return [(snapshot["restaurant_id"], snapshot["restaurant"])]
+    return []
+
+
 def usual(user_id, restaurant):
-    orders = history(user_id)
+    snapshots = [order.snapshot for order in history(user_id)]
     if restaurant:
-        orders = [o for o in orders if restaurant in o.snapshot["restaurant"].casefold()]
-        if len({o.snapshot["restaurant_id"] for o in orders}) > 1:
+        matching = {
+            key
+            for snapshot in snapshots
+            for key, name in restaurants_in(snapshot)
+            if restaurant in name.casefold()
+        }
+        if len(matching) != 1:
             return None
-    if not orders:
+        carts = [
+            [
+                d
+                for d in snapshot["items"]
+                if (d.get("restaurant_id") or snapshot["restaurant_id"]) in matching
+            ]
+            for snapshot in snapshots
+        ]
+    else:
+        carts = [snapshot["items"] for snapshot in snapshots]
+    carts = [lines for lines in carts if lines]
+    if not carts:
         return None
-    signatures = [
-        tuple((d["dish_id"], d["quantity"]) for d in order.snapshot["items"]) for order in orders
-    ]
-    return orders[signatures.index(Counter(signatures).most_common(1)[0][0])]
+    signatures = [tuple((d["dish_id"], d["quantity"]) for d in lines) for lines in carts]
+    return carts[signatures.index(Counter(signatures).most_common(1)[0][0])]

@@ -76,6 +76,7 @@ class Share(BaseModel):
 
 
 class Line(MenuItem):
+    restaurant_id: str | None = None
     quantity: int
     subtotal: int
     shares: list[Share] = Field(default_factory=list)
@@ -116,6 +117,14 @@ class CartRules(BaseModel):
         )
 
 
+class Delivery(BaseModel):
+    restaurant_id: str
+    restaurant: str
+    eta_minutes: int
+    subtotal: int
+    is_open: bool = True
+
+
 class Cart(BaseModel):
     shared: bool = False
     group_version: int = 0
@@ -125,6 +134,7 @@ class Cart(BaseModel):
     version: int = 0
     contributors: list[str] = Field(default_factory=list)
     items: list[Line]
+    deliveries: list[Delivery] = Field(default_factory=list)
     total: int
     budget: int
     eta_minutes: int
@@ -247,7 +257,7 @@ def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
         return SearchResults(restaurants=[m for m in matches.values() if m.dishes][: filters.limit])
 
 
-def cart(db, user):
+def cart(db, user, *, check_open=True):
     profile = Profile.model_validate(user.profile)
     rules = CartRules.model_validate(user.cart_rules or {})
     budget = min(profile.budget, rules.max_total or profile.budget)
@@ -259,17 +269,18 @@ def cart(db, user):
         .order_by(Dish.id)
     )
     lines = []
-    restaurant_id = None
+    deliveries = {}
     for entry, dish, restaurant in rows:
         error = restriction(profile, restaurant, dish)
-        if error:
-            raise HTTPException(409, error)
-        if restaurant_id and restaurant_id != restaurant.id:
-            raise HTTPException(409, "Use one restaurant per order")
-        restaurant_id = restaurant.id
+        if error and (check_open or error != "Restaurant closed"):
+            raise HTTPException(
+                409,
+                f"Restaurant closed: {restaurant.name}" if error == "Restaurant closed" else error,
+            )
         lines.append(
             Line(
                 **item(profile, restaurant, dish).model_dump(),
+                restaurant_id=restaurant.id,
                 quantity=entry.quantity,
                 subtotal=dish.price * entry.quantity,
                 shares=[
@@ -278,6 +289,19 @@ def cart(db, user):
                 ],
             )
         )
+        line = lines[-1]
+        delivery = deliveries.setdefault(
+            restaurant.id,
+            Delivery(
+                restaurant_id=restaurant.id,
+                restaurant=restaurant.name,
+                eta_minutes=0,
+                subtotal=0,
+                is_open=restaurant.is_open,
+            ),
+        )
+        delivery.eta_minutes = max(delivery.eta_minutes, line.eta_minutes)
+        delivery.subtotal += line.subtotal
     total = sum(line.subtotal for line in lines)
     if total > budget:
         raise HTTPException(409, f"Cart exceeds your ₹{budget} budget")
@@ -289,24 +313,26 @@ def cart(db, user):
         )
     ).all()
     contributors = sorted({s.name for line in lines for s in line.shares if s.name != "Host"})
+    single = next(iter(deliveries.values())) if len(deliveries) == 1 else None
     return Cart(
         shared=bool(invites or contributors),
         group_version=(user.cart_rules or {}).get("group_version", 0),
         contributors=contributors,
-        restaurant_id=restaurant_id,
-        restaurant=restaurant.name if restaurant_id else None,
+        restaurant_id=single.restaurant_id if single else None,
+        restaurant=single.restaurant if single else None,
         version=user.cart_version,
         items=lines,
+        deliveries=list(deliveries.values()),
         total=total,
         rules=rules,
         budget=budget,
-        eta_minutes=max((line.eta_minutes for line in lines), default=0),
+        eta_minutes=max((delivery.eta_minutes for delivery in deliveries.values()), default=0),
     )
 
 
 def view_cart(user_id: str) -> Cart:
     with Session() as db:
-        return cart(db, db.get(User, user_id))
+        return cart(db, db.get(User, user_id), check_open=False)
 
 
 def allocate(entry, quantity, name):
@@ -392,18 +418,20 @@ def change_cart(
             user.cart_rules = current_rules.tighten(rules or CartRules()).model_dump()
             user.cart_rules["group_version"] = user.cart_version if invite_id else previous_group
         # A failed check rolls back the entire mutation, including a swap.
-        current = cart(db, user)
+        current = cart(db, user, check_open=bool(quantity))
         if not current.items:
             user.cart_rules = None
             current = cart(db, user)
             db.execute(delete(GroupInvite).where(GroupInvite.host_id == user_id))
-        elif replace_id:
+        else:
             db.execute(
                 delete(GroupInvite).where(
                     GroupInvite.host_id == user_id,
-                    GroupInvite.restaurant_id != current.restaurant_id,
+                    GroupInvite.restaurant_id.not_in(d.restaurant_id for d in current.deliveries),
                 )
             )
+            if current.shared and not current.contributors:
+                current = cart(db, user, check_open=bool(quantity))
         return current
 
 
@@ -449,7 +477,19 @@ def preview_order(user_id: str) -> Checkout:
 def receipt(order):
     elapsed = int(time.time()) - order.placed_at
     status = "CANCELLED" if order.cancelled else STAGES[min(4, max(0, elapsed // 15))]
-    return Receipt(order_id=order.id, status=status, cart=order.snapshot, placed_at=order.placed_at)
+    current = Cart.model_validate(order.snapshot)
+    if not current.deliveries and current.restaurant_id and current.restaurant:
+        current.deliveries = [
+            Delivery(
+                restaurant_id=current.restaurant_id,
+                restaurant=current.restaurant,
+                eta_minutes=current.eta_minutes,
+                subtotal=current.total,
+            )
+        ]
+        for line in current.items:
+            line.restaurant_id = current.restaurant_id
+    return Receipt(order_id=order.id, status=status, cart=current, placed_at=order.placed_at)
 
 
 def place_order(user_id: str, confirmation_id: str, confirm_large_order: bool = False) -> Receipt:

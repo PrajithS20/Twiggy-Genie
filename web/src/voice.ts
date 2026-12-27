@@ -1,4 +1,4 @@
-import type { Reply } from './api'
+import type { Cart, Reply } from './api'
 
 type RecognitionResult = {isFinal:boolean; 0:{transcript:string}}
 type Recognition = {
@@ -82,6 +82,12 @@ export function dictate(update:(text:string)=>void, end:()=>void, fail:(message:
 const list = new Intl.ListFormat('en-IN', {style:'long',type:'conjunction'})
 const minutes = (value:number) => value === 1 ? 'about a minute' : 'about '+value+' minutes'
 const rupees = (value:number) => value+' rupees'
+function deliveryEstimate(cart:Cart) {
+  if (cart.deliveries.length <= 1) return 'Delivery should take '+minutes(cart.eta_minutes)+'.'
+  const estimates = cart.deliveries.map(d=>d.restaurant+' should take '+minutes(d.eta_minutes)+'.')
+  return estimates.join(' ')+' You should have everything in '+minutes(cart.eta_minutes)+'.'
+}
+
 export function spokenReply(reply:Reply) {
   const cart = reply.order?.cart ?? reply.cart
   const dishes = list.format(cart.items.slice(0,3).map(i=>i.quantity+' '+i.name.replace(/ \(([^)]+)\)/g, ', $1')))
@@ -90,10 +96,10 @@ export function spokenReply(reply:Reply) {
   switch (reply.status) {
     case 'preview': {
       const notes = reply.reply.split('\n').filter(line=>/ is available for |couldn’t find/i.test(line))
-      return [...notes.map(words),'I’ve got '+dishes+more+' for '+rupees(cart.total)+'. Delivery should take '+minutes(cart.eta_minutes)+'. Would you like me to place that order?'].join(' ')
+      return [...notes.map(words),'I’ve got '+dishes+more+' for '+rupees(cart.total)+'. '+deliveryEstimate(cart)+' Would you like me to place that order?'].join(' ')
     }
     case 'reconfirm': return 'That comes to '+rupees(cart.total)+', which is over two thousand. Should I go ahead? Please confirm once more.'
-    case 'placed': return 'You’re all set! I placed your order. I’ll keep you posted as it gets on its way.'
+    case 'placed': return 'You’re all set! I placed your order. '+deliveryEstimate(cart)
     case 'declined': return 'Of course. I’ll leave it in your cart.'
     case 'empty': return 'Your cart is empty. What are you in the mood for?'
     case 'cart': return dishes ? 'You’ve got '+dishes+more+' in your cart, for '+rupees(cart.total)+'.' : 'Your cart is empty.'
@@ -112,20 +118,4 @@ function words(text:string) {
   return text.replace(/₹\s*([\d,]+)/g, '$1 rupees')
     .replace(/\ba (\d+) min ETA\b/g, 'a delivery estimate of $1 minutes')
     .replace(/\bETA\b/g, 'delivery estimate').replace(/\b(\d+)\s*min\b/g, '$1 minutes')
-}
-
-export function deviceSpeech(text:string, finish:()=>void) {
-  if (!window.speechSynthesis) { finish(); return }
-  const voices = window.speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('en'))
-  const natural = (name:string) => /natural|neural|premium|enhanced|google/i.test(name)
-  const indian = (lang:string) => /^en[-_]in$/i.test(lang)
-  const voice = voices.find(v=>indian(v.lang)&&natural(v.name))
-    ?? voices.find(v=>natural(v.name)) ?? voices.find(v=>indian(v.lang))
-  const speech = new SpeechSynthesisUtterance(text)
-  if (voice) speech.voice = voice
-  speech.lang = voice?.lang ?? 'en-IN'
-  speech.rate = .95
-  speech.onend = finish
-  speech.onerror = finish
-  window.speechSynthesis.speak(speech)
 }

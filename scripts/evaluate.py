@@ -61,7 +61,10 @@ def check_cart(cart, profile, expect, criteria):
     for item in cart["items"]:
         dish = DISHES[item["dish_id"]]
         restaurant = RESTAURANTS[dish["restaurant_id"]]
-        if item["name"] != dish["name"] or cart["restaurant_id"] != restaurant["id"]:
+        if (
+            item["name"] != dish["name"]
+            or (item.get("restaurant_id") or cart["restaurant_id"]) != restaurant["id"]
+        ):
             errors.append("catalogue identity")
         if criteria.get("dish", "") not in dish["name"].lower():
             errors.append("wrong dish")

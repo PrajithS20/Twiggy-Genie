@@ -133,7 +133,7 @@ async def update_cart(
 
 @mcp.tool()
 async def add_bundle_to_cart(
-    items: Annotated[list[commerce.CartAddition], Field(min_length=2, max_length=6)],
+    items: Annotated[list[commerce.CartAddition], Field(min_length=1)],
     rules: commerce.CartRules,
     expected_version: int,
 ) -> commerce.Cart:
@@ -143,7 +143,7 @@ async def add_bundle_to_cart(
 
 @mcp.tool()
 async def view_cart() -> commerce.Cart:
-    """Return the current user's cart, total in INR, and delivery estimate."""
+    """Return the current user's cart, total in INR, and delivery estimates by restaurant."""
     return await execute(commerce.view_cart)
 
 

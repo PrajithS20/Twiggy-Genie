@@ -12,15 +12,17 @@ calling the same functions in `twiggy/commerce.py`. No tool takes a user ID from
 - Restaurant descriptions stay in the catalogue and are excluded from tool results.
   The backend checks the stored diet, allergy labels, availability, city and whole-cart
   budget on every mutation and again at checkout.
-- Orders use one restaurant per cart. A swap is one transaction. Failed edits roll back
-  both the removal and the addition.
+- A cart can include several restaurants. A swap or bulk add is one transaction.
+  Failed edits roll back every affected line.
 - Genie passes order limits through the optional MCP `rules` argument. The cart
   stores the strictest budget, diet, allergen and ETA limits with the user.
   Manual edits, MCP clients and group additions share this check. Emptying the
   cart or placing the order clears the limits. The profile keeps its defaults.
 - ETA uses great-circle distance at an assumed 20 km/h, rounded up to whole travel
   minutes, plus prep time. A city-only profile uses the mean restaurant coordinates
-  for that city. A cart uses the slowest dish. The total is the sum of line prices.
+  for that city. Each restaurant uses the slowest dish from its own kitchen.
+  Deliveries run in parallel, so the completion estimate is the longest restaurant
+  ETA. The total is the sum of line prices across restaurants.
 - A preview binds a random ID to the user, cart version, total and a five-minute expiry.
   Any edit invalidates the preview. Checkout consumes it and clears the cart atomically.
   PostgreSQL row locks serialize writes per user. SQLite reserves the writer before
@@ -40,8 +42,8 @@ status stream at `/api/orders/{id}/events` sends changes until delivery or cance
 Gemini can extract an intent through a function declaration. A local parser handles
 common English and Hinglish requests when no model is configured. The controller
 intersects dietary constraints, selects real menu items and uses the ordering tools.
-The latest non-cancelled order supports repeat ordering. The browser offers speech
-input and output through its speech APIs, subject to browser support.
+The latest non-cancelled order supports repeat ordering. The browser handles
+speech input, and the server generates replies in Gemini’s Kore voice.
 
 Group invitations expire after one hour and are scoped to a single restaurant.
 Each line stores participant quantities. The host sees updates via a cart event

@@ -83,6 +83,7 @@ aside { position:sticky; top:18px; max-height:calc(100dvh - 100px); overflow:aut
 h2 { font-size:20px; font-weight:780; letter-spacing:-.7px }
 .cart h2 span { font-size:13px;background:#ffe2cc;border-radius:50%;padding:3px 8px }
 .store { font-size:15px;font-weight:700;margin:14px 0 }
+.store span { margin-left:auto;font-size:12px;text-align:right }
 .item { display:grid; grid-template-columns:52px minmax(0,1fr) auto; gap:6px 10px; align-items:center; border-block:1px solid var(--border); padding:12px 0; font-size:14px }
 .item>img,.item>.food-fallback { grid-row:span 2; border-radius:9px; aspect-ratio:1; overflow:hidden }
 .item strong:first-of-type { grid-column:span 2 }

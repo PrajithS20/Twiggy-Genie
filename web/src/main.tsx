@@ -5,11 +5,11 @@ import '@fontsource/dm-serif-display/latin-400.css'
 import { Modal, Trace, Recommendations, FoodPhoto, Breakdown, type ToolCall } from './ui'
 import { MotionConfig } from 'motion/react'
 import '@fontsource-variable/dm-sans/wght.css'
-import { api, chat, streamUpdates, type Reply, type Selection, type Cart, type Order, type Profile, type Memory } from './api'
+import { api, chat, streamUpdates, type Reply, type Selection, type Cart, type Delivery, type Order, type Profile, type Memory } from './api'
 import { Evaluation } from './Evaluation'
 import { GroupOrder, ShareOrder } from './GroupOrder'
 import { ProfileForm } from './ProfileForm'
-import { deviceSpeech, dictate, spokenReply } from './voice'
+import { dictate, spokenReply } from './voice'
 import './style.css'
 
 type Turn = { question: string; answer: string; tools: ToolCall[]; status: string; result?: Reply }
@@ -23,6 +23,12 @@ function mealSuggestion() {
   if (hour < 16) return 'A light lunch in 30 minutes'
   if (hour < 19) return 'Evening street food'
   return 'A vegetarian dinner under ₹350'
+}
+
+function DeliveryRows({deliveries}:{deliveries:Delivery[]}) {
+  return <>{deliveries.map(d=><div className="fact" key={d.restaurant_id}>
+    <Store/>{d.restaurant}<b>{d.is_open ? `${d.eta_minutes} min` : 'Closed'}</b>
+  </div>)}</>
 }
 
 function GenieApp() {
@@ -47,6 +53,9 @@ function GenieApp() {
   const [callReply, setCallReply] = useState('')
   const [callResult, setCallResult] = useState<Reply>()
   const [speaking, setSpeaking] = useState(false)
+  const [preparingAudio, setPreparingAudio] = useState(false)
+  const [voiceError, setVoiceError] = useState('')
+  const retryVoice = useRef<()=>void>(undefined)
   const callActive = useRef(false)
   const recognition = useRef<ReturnType<typeof dictate>>(undefined)
   const stopPlayback = useRef<()=>void>(undefined)
@@ -148,6 +157,7 @@ function GenieApp() {
 
   async function speak(text: string) {
     stopPlayback.current?.()
+    setVoiceError('')
     const request = new AbortController()
     let audio: HTMLAudioElement | undefined
     let url: string | undefined
@@ -158,27 +168,60 @@ function GenieApp() {
     stopPlayback.current = () => {
       request.abort()
       audio?.pause()
-      window.speechSynthesis?.cancel()
+      retryVoice.current = undefined
+      setVoiceError('')
       if (url) URL.revokeObjectURL(url)
       setSpeaking(false)
+      setPreparingAudio(false)
     }
-    setSpeaking(true)
+    setPreparingAudio(true)
     try {
       const response = await fetch('/api/speech', {
         method:'POST', signal:request.signal,
         headers:{'Content-Type':'application/json', Authorization:'Bearer '+token},
-        body:JSON.stringify({text:text.slice(0,500)})
+        body:JSON.stringify({text:text.slice(0,1200)})
       })
       if (!response.ok) throw new Error('Speech service unavailable')
       const clip = await response.blob()
       if (request.signal.aborted) return
+      setPreparingAudio(false)
       url = URL.createObjectURL(clip)
       audio = new Audio(url)
       audio.onended = finish
-      audio.onerror = finish
-      await audio.play()
+      audio.onerror = () => {
+        finish()
+        if (!request.signal.aborted) {
+          retryVoice.current = () => void speak(text)
+          setVoiceError('Genie’s voice could not play.')
+        }
+      }
+      const clipAudio = audio
+      async function play() {
+        setVoiceError('')
+        setSpeaking(true)
+        try {
+          await clipAudio.play()
+        } catch (failure) {
+          if (request.signal.aborted) return
+          setSpeaking(false)
+          if (failure instanceof DOMException && failure.name === 'NotAllowedError') {
+            retryVoice.current = () => void play()
+            setVoiceError('Tap to hear Genie.')
+          } else {
+            finish()
+            retryVoice.current = () => void speak(text)
+            setVoiceError('Genie’s voice could not play.')
+          }
+        }
+      }
+      await play()
     } catch {
-      if (!request.signal.aborted) deviceSpeech(text, finish)
+      finish()
+      if (!request.signal.aborted) {
+        setPreparingAudio(false)
+        retryVoice.current = () => void speak(text)
+        setVoiceError('Genie’s voice is temporarily unavailable.')
+      }
     }
   }
 
@@ -350,6 +393,7 @@ function GenieApp() {
               </div>}
             </div>)}
           </div>
+          {!calling && voiceError && <p className="hint" role="status">{voiceError} <button type="button" className="pill" onClick={()=>retryVoice.current?.()}>Retry voice</button></p>}
           <form className="composer" onSubmit={e => {e.preventDefault(); send(draft)}}>
             <input ref={input} aria-label="Message Genie" placeholder={listening ? 'Listening…' : 'Ask Genie or change your order…'} maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)}/>
             {listening && <span className="wave" aria-label="Listening">{[0,1,2,3,4].map(i=><i key={i} style={{animationDelay:i*.1+'s'}}/>)}</span>}
@@ -361,20 +405,22 @@ function GenieApp() {
           <button className="mobile-cart" aria-expanded={mobileCart} onClick={()=>setMobileCart(!mobileCart)}><ShoppingBag/>Your cart · ₹{cart.total}<ChevronDown/></button>
           <section className="cart">
             <h2><ShoppingBag size={21}/>Your cart <span>{cart.items.reduce((sum,item)=>sum+item.quantity,0)}</span></h2>
-            {cart.restaurant && <div className="store"><Store/>{cart.restaurant}</div>}
             {!cart.items.length ? <p className="empty">Your cart is empty.</p> : <>
-              {cart.items.map(item => <div className="item" key={item.dish_id}>
+              {cart.deliveries.map(delivery => <section key={delivery.restaurant_id}>
+                <div className="store"><Store/>{delivery.restaurant}<span>{delivery.is_open ? `${delivery.eta_minutes} min` : 'Closed'} · ₹{delivery.subtotal}</span></div>
+                {cart.items.filter(item=>item.restaurant_id === delivery.restaurant_id).map(item => <div className="item" key={item.dish_id}>
                 <FoodPhoto name={item.name}/><strong>{item.name}</strong>
                 <div className="counter">
                   <button disabled={busy} aria-label={'Remove one ' + item.name} onClick={() => editItem(item.dish_id,item.quantity-1)}><Minus size={18}/></button>
                   {item.quantity}
                   <button disabled={busy} aria-label={'Add one ' + item.name} onClick={() => editItem(item.dish_id,item.quantity+1)}><Plus size={18}/></button>
                 </div><strong>₹{item.subtotal}</strong>
-              </div>)}
+                </div>)}
+              </section>)}
               {cart.shared && <Breakdown items={cart.items}/>}
               <div className="checks"><h3>Order checks</h3>
-              <div className="fact"><Store/>Restaurant open<Check/></div>
-              <div className="fact"><Clock/>Delivery <b>{cart.eta_minutes} min{cart.rules?.max_eta ? ` / ${cart.rules.max_eta} min` : ''}</b></div>
+              <div className="fact"><Store/>Restaurants open{cart.deliveries.every(d=>d.is_open) ? <Check/> : <b>Remove closed restaurant dishes</b>}</div>
+              <div className="fact"><Clock/>{cart.deliveries.length > 1 ? 'All dishes arrive within' : 'Delivery'} <b>{cart.eta_minutes} min{cart.rules?.max_eta ? ` / ${cart.rules.max_eta} min` : ''}</b></div>
               <div className="fact"><Leaf/>{diet}<Check/></div>
               {allergies && <div className="fact"><ShieldCheck/>No {allergies} listed<Check/></div>}
               <div className="fact">Spice <b>{[...new Set(cart.items.map(d=>d.spice_level))].join(', ')}/5</b>
@@ -386,13 +432,14 @@ function GenieApp() {
             {!!cart.items.length && <>
               <div className="total">Total <b>₹{cart.total}</b></div>
               {groupChanged && <p role="status" className="notice">A guest changed the cart. Review the updated order before confirming.</p>}
-              <button className="primary" disabled={busy} onClick={()=>send(approval === 'Review order' ? 'preview order' : 'yes')}>{approval}<ArrowRight/></button>
+              <button className="primary" disabled={busy || cart.deliveries.some(d=>!d.is_open)} onClick={()=>send(approval === 'Review order' ? 'preview order' : 'yes')}>{approval}<ArrowRight/></button>
               {awaiting && !changed && <p className="hint">Or reply “yes” in chat</p>}
             </>}
           </section>
           {order && <section className="tracking">
             <h2><Bell size={19}/>{order.status === 'CANCELLED' ? 'Order cancelled' : labels[stages.indexOf(order.status)]}</h2>
             <p>{order.cart.items.map(i => i.name).join(', ')} · ₹{order.cart.total}</p>
+            {order.status !== 'CANCELLED' && <DeliveryRows deliveries={order.cart.deliveries}/>}
             {order.status !== 'CANCELLED' && <div className="progress">{stages.map((s,i) => <span key={s} className={i <= stages.indexOf(order.status) ? 'active' : ''}/>)}</div>}
             {stages.indexOf(order.status) >= 0 && stages.indexOf(order.status) < 3 && <button disabled={busy} onClick={() => send('cancel order')}>Cancel order</button>}
           </section>}
@@ -405,8 +452,9 @@ function GenieApp() {
         </div>
         <div className="voice-call">
           <img src="/genie.png" alt=""/>
-          <p className="call-status" role="status">{busy ? 'Checking your request…' : listening ? 'Listening…' : speaking ? 'Genie is speaking' : 'In-app call with Genie'}</p>
+          <p className="call-status" role="status">{busy ? 'Checking your request…' : listening ? 'Listening…' : speaking ? 'Genie is speaking' : preparingAudio ? 'Preparing voice…' : 'In-app call with Genie'}</p>
           <p aria-live="polite">{callReply}</p>
+          {voiceError && <p className="hint" role="status">{voiceError} <button type="button" className="pill" disabled={busy || listening} onClick={()=>retryVoice.current?.()}>Retry voice</button></p>}
           {error && <p className="error" role="alert">{error}</p>}
           <form onSubmit={event=>{event.preventDefault(); void send(draft)}}>
             <label>Transcript<textarea maxLength={1000} rows={3} value={draft} readOnly={listening} onChange={e=>setDraft(e.target.value)} placeholder="Speak or type your next request"/></label>
@@ -442,9 +490,9 @@ function GenieApp() {
           <button onClick={profileButton}>Manage preferences</button>
         </div>}
         {panel === 'Evaluation' && <Evaluation token={token}/>}
-        {panel === 'Group order' && (cart.items.length ? <ShareOrder token={token} onInvite={()=>setCart({...cart,shared:true})}/> : <p>Add a dish to invite friends to your restaurant.</p>)}
+        {panel === 'Group order' && (cart.restaurant_id ? <ShareOrder token={token} onInvite={()=>setCart({...cart,shared:true})}/> : <p>{cart.items.length ? 'Start a shared link with dishes from one restaurant.' : 'Add a dish to invite friends to your restaurant.'}</p>)}
         {panel === 'Orders' && <div className="orders">{orders.length ? orders.map(row=><article key={row.order_id}>
-          <b>{row.cart.restaurant || row.cart.restaurant_id} · ₹{row.cart.total}</b>
+          <b>{row.cart.deliveries.map(d=>d.restaurant).join(' + ')} · ₹{row.cart.total}</b>
           <p>{row.cart.items.map(item=>item.name).join(', ')}</p>
           <small>{new Date(row.placed_at*1000).toLocaleString('en-IN')} · {row.status.replaceAll('_',' ')}</small>
           <button disabled={busy || !!cart.items.length} onClick={()=>send('Repeat this order',{order_id:row.order_id})}>Reorder</button>

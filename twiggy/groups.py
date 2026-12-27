@@ -38,6 +38,8 @@ def create_invite(user: UserID):
         current = cart(db, host)
         if not current.items:
             raise HTTPException(409, "Add a dish before inviting friends")
+        if not current.restaurant_id:
+            raise HTTPException(409, "Start a shared link with dishes from one restaurant")
         invite = GroupInvite(
             id=secrets.token_urlsafe(24),
             host_id=user,

@@ -97,8 +97,17 @@ class ToolFailure(Exception):
     pass
 
 
+def delivery_summary(cart):
+    return [
+        *(f"{d['restaurant']} · {d['eta_minutes']} min" for d in cart["deliveries"]),
+        f"All dishes arrive in about {cart['eta_minutes']} min",
+    ]
+
+
 def summary(cart):
     lines = [f"{item['quantity']} × {item['name']} · ₹{item['subtotal']}" for item in cart["items"]]
+    if len(cart["deliveries"]) > 1:
+        return "\n".join([*lines, f"Total ₹{cart['total']}", *delivery_summary(cart)])
     return "\n".join(lines + [f"Total ₹{cart['total']} · ETA {cart['eta_minutes']} min"])
 
 
@@ -168,6 +177,15 @@ class Genie:
             self.cart
         ) + "\nReply yes to place this order."
 
+    async def restore_cart(self, lines, rules):
+        self.cart = await self.call(
+            "add_bundle_to_cart",
+            items=[{"dish_id": d["dish_id"], "quantity": d["quantity"]} for d in lines],
+            rules=rules.model_dump(),
+            expected_version=self.cart["version"],
+        )
+        return await self.preview()
+
     async def approve(self):
         if not self.state.get("preview"):
             return "ask", "Which order would you like to confirm? I’ll show you a preview first."
@@ -183,7 +201,11 @@ class Genie:
         )
         self.state.clear()
         self.cart = await self.call("view_cart")
-        return "placed", f"Order placed for ₹{self.order['cart']['total']}. I’ll track it here."
+        placed = self.order["cart"]
+        reply = f"Order placed for ₹{placed['total']}. I’ll track it here."
+        if len(placed["deliveries"]) > 1:
+            reply = "\n".join([reply, *delivery_summary(placed)])
+        return "placed", reply
 
     async def edit(self, intent):
         items = self.cart["items"]
@@ -278,8 +300,6 @@ class Genie:
                 )
             return ("refuse" if unavailable else "availability"), " ".join(notes)
         restaurants = set.intersection(*(set(options) for _, options in pending))
-        if self.cart["restaurant_id"]:
-            restaurants &= {self.cart["restaurant_id"]}
         totals = {
             restaurant: sum(
                 quantity * options[restaurant]["price"] for quantity, options in pending
@@ -287,17 +307,24 @@ class Genie:
             for restaurant in restaurants
         }
         eligible = [restaurant for restaurant, total in totals.items() if total <= remaining]
-        if not eligible:
-            reason = (
-                "I found the dishes, but they don’t fit together within your remaining budget."
-                if restaurants
-                else "I found the dishes, but they aren’t available together from one restaurant for this cart."
-            )
+        # Prefer one delivery when possible. Otherwise the cheapest eligible dish
+        # for each request gives the lowest combined price across restaurants.
+        restaurant = min(eligible, key=lambda key: (totals[key], key)) if eligible else None
+        chosen = [
+            options[restaurant]
+            if restaurant
+            else min(options.values(), key=lambda d: (d["price"], d["eta_minutes"], d["dish_id"]))
+            for _, options in pending
+        ]
+        if (
+            sum(quantity * dish["price"] for (quantity, _), dish in zip(pending, chosen))
+            > remaining
+        ):
+            reason = "I found the dishes, but they don’t fit together within your remaining budget."
             return "refuse", " ".join([*notes, reason, "Which dish would you like to start with?"])
-        restaurant = min(eligible, key=lambda key: (totals[key], key))
         items = [
-            {"dish_id": options[restaurant]["dish_id"], "quantity": quantity}
-            for quantity, options in pending
+            {"dish_id": dish["dish_id"], "quantity": quantity}
+            for (quantity, _), dish in zip(pending, chosen)
         ]
         if len(items) == 1:
             self.cart = await self.call("add_to_cart", **items[0], rules=rules.model_dump())
@@ -387,11 +414,6 @@ class Genie:
             for r in search["restaurants"]
             for d in r["dishes"]
             if (
-                not items
-                or (old and len(items) == 1)
-                or r["restaurant_id"] == self.cart["restaurant_id"]
-            )
-            and (
                 not old
                 or self.message.dish_id
                 or self.state.get("browsing")
@@ -405,11 +427,7 @@ class Genie:
             label = intent.query or intent.cuisine or intent.restaurant or "a matching dish"
             if re.search(r"\d", label):
                 label = label.title()
-            scope = (
-                f"at {self.cart['restaurant']}"
-                if items and not (old and len(items) == 1)
-                else f"in {self.profile['city']}"
-            )
+            scope = f"in {self.profile['city']}"
             if self.message.dish_id:
                 return "refuse", "That option is no longer available. Please search again."
             if alternative:
@@ -534,7 +552,10 @@ class Genie:
                         "options",
                         f"Here are matching {label} options. Choose one to replace {old['name']} in your cart.",
                     )
-                return "options", f"Here are matching {label} options. Choose one to review it."
+                return (
+                    "options",
+                    f"Here are matching {label} options. Choose one to add it to your cart.",
+                )
             return "options", "Here are more matching dishes. Choose one to update your cart."
         choice = self.message.dish_id
         if choice and not any(d["dish_id"] == choice for _, d in options):
@@ -600,7 +621,7 @@ class Genie:
             ):
                 return "ask", "Please search again to see current options."
             intent = Intent.model_validate(self.state["search"])
-            if self.cart["items"]:
+            if self.cart["items"] and not self.state.get("browsing"):
                 intent.action = "swap"
                 if len(self.cart["items"]) == 1:
                     intent.quantity = self.cart["items"][0]["quantity"]
@@ -723,21 +744,15 @@ class Genie:
             self.state["browsing"] = True
             self.message.more = True
             self.state["offset"] = -3
-            if len(self.cart["items"]) == 1:
-                intent.action = "swap"
-                intent.quantity = intent.quantity or self.cart["items"][0]["quantity"]
             return await self.find(intent, text)
         self.state.pop("browsing", None)
         if self.message.order_id:
             self.order = await self.call("track_order", order_id=self.message.order_id)
             if self.cart["items"]:
                 return "ask", "Clear your cart before repeating a past order."
-            for item in self.order["cart"]["items"]:
-                self.cart = await self.call(
-                    "add_to_cart", dish_id=item["dish_id"], quantity=item["quantity"]
-                )
+            lines = self.order["cart"]["items"]
             self.order = None
-            return await self.preview()
+            return await self.restore_cart(lines, self.rules(intent))
         if intent.action in ("track", "cancel"):
             if not self.last:
                 return "ask", "Which order do you mean? I don’t see a recent order."
@@ -761,24 +776,14 @@ class Genie:
                     "What would you like to order? I need an empty cart and a previous order to repeat it.",
                 )
             requested = self.rules(intent)
-            if usual.snapshot["total"] > min(
+            if sum(item["subtotal"] for item in usual) > min(
                 self.cart["budget"], requested.max_total or self.cart["budget"]
-            ) or any(
-                not requested.allows(MenuItem.model_validate(item))
-                for item in usual.snapshot["items"]
-            ):
+            ) or any(not requested.allows(MenuItem.model_validate(item)) for item in usual):
                 return (
                     "refuse",
                     "Your usual conflicts with your current limits. Would you like to try a different dish?",
                 )
-            for item in usual.snapshot["items"]:
-                self.cart = await self.call(
-                    "add_to_cart",
-                    dish_id=item["dish_id"],
-                    quantity=item["quantity"],
-                    rules=self.rules(intent).model_dump(),
-                )
-            return await self.preview()
+            return await self.restore_cart(usual, requested)
         if intent.action == "cart":
             return "cart", summary(self.cart) if self.cart["items"] else "Your cart is empty."
         if intent.action == "preview":

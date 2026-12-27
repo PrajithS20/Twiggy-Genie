@@ -12,12 +12,22 @@ def test_speech_returns_playable_wav(client, profile, monkeypatch):
     pcm = b"\x01\x00" * 12
 
     async def generate(self, url, **kwargs):
+        assert "gemini-3.1-flash-tts-preview:generateContent" in url
         assert kwargs["headers"]["x-goog-api-key"] == "test-only"
         assert kwargs["json"]["generationConfig"]["responseModalities"] == ["AUDIO"]
-        data = {"data": base64.b64encode(pcm).decode(), "mimeType": "audio/L16;rate=24000"}
-        return httpx.Response(200, request=httpx.Request("POST", url), json={
-            "candidates": [{"content": {"parts": [{"inlineData": data}]}}],
-        })
+        voice = kwargs["json"]["generationConfig"]["speechConfig"]["voiceConfig"]
+        assert voice["prebuiltVoiceConfig"]["voiceName"] == "Kore"
+        data = {
+            "data": base64.b64encode(pcm).decode(),
+            "mimeType": "audio/l16; rate=24000; channels=1",
+        }
+        return httpx.Response(
+            200,
+            request=httpx.Request("POST", url),
+            json={
+                "candidates": [{"content": {"parts": [{"inlineData": data}]}}],
+            },
+        )
 
     monkeypatch.setattr(httpx.AsyncClient, "post", generate)
     response = client.post("/api/speech", headers=headers, json={"text": "How about a dosa?"})
@@ -27,7 +37,7 @@ def test_speech_returns_playable_wav(client, profile, monkeypatch):
         assert audio.readframes(12) == pcm
 
 
-def test_speech_requires_token_and_falls_back_without_key(client, profile, monkeypatch):
+def test_speech_requires_token_and_reports_unavailability(client, profile, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     body = {"text": "What are you in the mood for?"}
     assert client.post("/api/speech", json=body).status_code == 401

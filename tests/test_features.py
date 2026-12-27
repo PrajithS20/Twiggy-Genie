@@ -1,9 +1,12 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 
 import pytest
 from conftest import token
 from test_chat import message
+
+from twiggy.db import Restaurant, Session
 
 
 @pytest.fixture(autouse=True)
@@ -266,6 +269,94 @@ def test_bundle_and_fresh_approval(client, profile):
     assert message(client, headers, "just place the order")["status"] == "preview"
     assert client.get("/api/orders", headers=headers).json() == []
     assert message(client, headers, "Sure please order")["status"] == "placed"
+
+
+def test_multi_restaurant_chat_preview_checkout_and_reorder(client, profile):
+    headers = token(client, {**profile, "budget": 1000})
+    result = message(
+        client,
+        headers,
+        "Order Mysore Masala Dosa from Chaat Hub 1 and Gulab Jamun from Dosa Junction 7",
+    )
+    assert result["status"] == "preview", result["reply"]
+    cart = result["cart"]
+    deliveries = {d["restaurant_id"]: d for d in cart["deliveries"]}
+    assert set(deliveries) == {"R001", "R007"}
+    assert cart["restaurant_id"] is None
+    assert cart["eta_minutes"] == max(d["eta_minutes"] for d in deliveries.values())
+    assert cart["total"] == sum(d["subtotal"] for d in deliveries.values())
+    for d in deliveries.values():
+        assert f"{d['restaurant']} · {d['eta_minutes']} min" in result["reply"]
+    assert client.get("/api/orders", headers=headers).json() == []
+    placed = message(client, headers, "Yes place the order")
+    assert placed["status"] == "placed"
+    order_id = placed["order"]["order_id"]
+    assert placed["order"]["cart"]["deliveries"] == cart["deliveries"]
+    assert client.get("/api/orders", headers=token(client, profile)).json() == []
+    assert message(client, headers, "yes")["status"] != "placed"
+    assert len(client.get("/api/orders", headers=headers).json()) == 1
+    memory = client.get("/api/memory", headers=headers).json()
+    assert {d[0] for d in memory["restaurants"]} == {"Chaat Hub 1", "Dosa Junction 7"}
+    usual = message(client, headers, "My usual from Dosa Junction 7")
+    assert usual["status"] == "preview"
+    assert usual["cart"]["restaurant_id"] == "R007"
+    message(client, headers, "clear cart")
+    repeat = message(client, headers, "Repeat this order", order_id=order_id)
+    assert repeat["cart"]["deliveries"] == cart["deliveries"]
+
+
+def test_browse_second_restaurant_and_add_to_existing_cart(client, profile):
+    headers = token(client, {**profile, "budget": 1000})
+    first = message(client, headers, "Order Mysore Masala Dosa from Chaat Hub 1")
+    assert first["status"] == "preview"
+    browse = message(client, headers, "Do you have Gulab Jamun from Dosa Junction 7?")
+    assert browse["status"] == "options"
+    assert browse["cart"] == first["cart"]
+    dish = browse["recommendations"][0]
+    selected = message(client, headers, "Select " + dish["name"], dish_id=dish["dish_id"])
+    assert selected["status"] == "preview"
+    assert {d["restaurant_id"] for d in selected["cart"]["deliveries"]} == {"R001", "R007"}
+
+
+@contextmanager
+def closed_restaurant(restaurant_id):
+    with Session.begin() as db:
+        db.get(Restaurant, restaurant_id).is_open = False
+    try:
+        yield
+    finally:
+        with Session.begin() as db:
+            db.get(Restaurant, restaurant_id).is_open = True
+
+
+def test_multi_restaurant_checks_whole_cart_and_rechecks_open_status(client, profile):
+    headers = token(client, {**profile, "budget": 490})
+
+    def change(dish, quantity):
+        return client.put(
+            "/api/cart", headers=headers, json={"dish_id": dish, "quantity": quantity}
+        )
+
+    change("D0001", 1).raise_for_status()
+    assert change("D0151", 1).status_code == 409  # Combined total 491.
+    change("D0001", 0).raise_for_status()
+    client.put(
+        "/api/profile", headers=headers, json={**profile, "budget": 1000, "allergens": ["tree_nut"]}
+    ).raise_for_status()
+    change("D0001", 1).raise_for_status()
+    assert change("D0151", 1).status_code == 409
+    change("D0157", 1).raise_for_status()
+    preview = client.post("/api/orders/preview", headers=headers).json()
+    with closed_restaurant("R007"):
+        assert client.post("/api/orders/preview", headers=headers).status_code == 409
+        response = client.post(
+            "/api/orders", headers=headers, json={"confirmation_id": preview["confirmation_id"]}
+        )
+        assert response.status_code == 409 and "Dosa Junction 7" in response.json()["detail"]
+        assert client.get("/api/orders", headers=headers).json() == []
+        assert not client.get("/api/cart", headers=headers).json()["deliveries"][1]["is_open"]
+        assert change("D0157", 0).json()["restaurant_id"] == "R001"
+        assert change("D0157", 1).status_code == 409
 
 
 def test_fried_lookup_and_unspecified_side(client, profile):

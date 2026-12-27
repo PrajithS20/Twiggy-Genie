@@ -3,9 +3,10 @@ export type Profile = {
   lat?: number | null; lng?: number | null; memory?: boolean
 }
 export type Dish = { name: string; dish_id: string; price: number; eta_minutes: number; rating: number; veg_type: string; allergens: string[]; spice_level: number }
-export type Item = Dish & { quantity: number; subtotal: number; jain_friendly:boolean; shares?: {name:string; quantity:number; subtotal:number}[] }
+export type Item = Dish & { restaurant_id: string | null; quantity: number; subtotal: number; jain_friendly:boolean; shares?: {name:string; quantity:number; subtotal:number}[] }
+export type Delivery = { restaurant_id:string; restaurant:string; eta_minutes:number; subtotal:number; is_open:boolean }
 export type Recommendation = Dish & {restaurant: string; checks: string[]; labels:string[]}
-export type Cart = { items: Item[]; total: number; budget: number; eta_minutes: number; restaurant_id: string | null; restaurant?: string; version: number; contributors?: string[]; shared:boolean; group_version:number; rules?: {veg:boolean; jain:boolean; allergens:string[]; max_eta:number|null; min_spice:number; max_spice:number} }
+export type Cart = { items: Item[]; deliveries: Delivery[]; total: number; budget: number; eta_minutes: number; restaurant_id: string | null; restaurant?: string; version: number; contributors?: string[]; shared:boolean; group_version:number; rules?: {veg:boolean; jain:boolean; allergens:string[]; max_eta:number|null; min_spice:number; max_spice:number} }
 export type Memory = {count:number; dishes:[string,number][]; restaurants:[string,number][]; spice:number; spend:number; times:[string,number][]; suggestion:string; occasion:string}
 export type Sort = 'match'|'cheap'|'fast'|'rating'|'mild'
 export type Order = { order_id: string; status: string; cart: Cart; placed_at: number }

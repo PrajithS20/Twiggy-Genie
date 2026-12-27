@@ -26,12 +26,13 @@ Choose **Phone call** to talk to Genie in the browser. Tap **Talk**, speak at
 your own pace, tap **Done speaking**, then review and send the transcript.
 You can choose a suggested dish by saying “first”, “second”, or “third”.
 The usual cart review and explicit checkout confirmation apply in the call.
-Genie speaks a short conversational reply using Gemini speech when the
-configured key supports it. The browser's English voice handles fallback.
+Genie speaks a short conversational reply using Gemini’s Kore voice for every
+account. If audio is unavailable, the reply stays visible and you can retry it.
 Move the call panel to either side on desktop or minimize it while checking
-the cart. You can request multiple named dishes in one turn. Genie adds them
-together when one restaurant can fulfill the request within the cart limits.
-Microphone support and the available device voices depend on the browser.
+the cart. You can request multiple named dishes in one turn, including from
+different restaurants. Checkout shows each restaurant’s estimate and the time
+to receive everything, assuming the deliveries run in parallel.
+Microphone support depends on the browser.
 
 The [live Genie app](https://twiggy-genie-5s3h.onrender.com/) runs on Render
 with Neon PostgreSQL. Connect a Streamable HTTP client to

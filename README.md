@@ -53,8 +53,16 @@ the city-centre ETA and checks order history for duplicate or unapproved orders.
 For these fixtures, spicy means at least 4/5. The script only approves a preview
 that meets the request. The 15 additional scenarios in `tests/test_chat.py`
 cover follow-ups, injected descriptions and cart edits. Run them with
-`uv run pytest tests/test_chat.py -q`. The Render and Gemini runs below used
-the earlier evaluator.
+`uv run pytest tests/test_chat.py -q`.
+
+The [live Gemini evaluation](render-verified.json) on Render commit `7181add`
+passed 34 of 40 cases with zero recorded violations. Gemini handled all 40
+initial requests in the saved results. Case 29 was retried after a provider
+fallback. The run averaged 3.98 tool calls and 3.249 seconds per case, with
+an estimated US$0.005966 model cost for the saved cases. The six misses were
+5, 6, 15, 20, 29 and 34, detailed below.
+
+The earlier Render and Gemini runs used the previous evaluator.
 
 The [first Render run](render-results.json) passed 33 of 40. After normalizing
 combined cuisine labels from Gemini, the [live retest](render-retest.json)
@@ -65,7 +73,7 @@ US$0.005955 estimated model cost for the saved cases. The six misses match
 the catalogue limitations described below.
 
 ```sh
-uv run python scripts/evaluate.py https://twiggy-genie-5s3h.onrender.com --require-gemini --output render-retest.json
+uv run python scripts/evaluate.py https://twiggy-genie-5s3h.onrender.com --require-gemini --output render-verified.json
 ```
 
 Run `uv run python scripts/evaluate.py --output eval-results.json` while the app

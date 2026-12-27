@@ -58,6 +58,152 @@ def dish_query(words):
     return match[0] if match else ""
 
 
+def normalize_request(text: str) -> str:
+    """Normalize spoken Hindi before intent parsing and explicit confirmation checks."""
+    text = text.translate(str.maketrans("०१२३४५६७८९।", "0123456789."))
+    words = {
+        "हाँ": "haan",
+        "हां": "haan",
+        "जी": "ji",
+        "नहीं": "nahi",
+        "नही": "nahi",
+        "ऑर्डर": "order",
+        "आर्डर": "order",
+        "कर दो": "kar do",
+        "कर दीजिए": "kar do",
+        "कर दें": "kar do",
+        "करें": "kar do",
+        "करिए": "kar do",
+        "कर देना": "kar do",
+        "कर दीजिये": "kar do",
+        "दो कर दो": "make it two",
+        "दो कर दीजिए": "make it two",
+        "दो कर दें": "make it two",
+        "मत करो": "do not",
+        "मत करना": "do not",
+        "मुझे": "want",
+        "चाहिए": "want",
+        "चाहिये": "want",
+        "और": "and",
+        "एक": "one",
+        "दो": "two",
+        "तीन": "three",
+        "चार": "four",
+        "पाँच": "five",
+        "डोसा": "dosa",
+        "दोसा": "dosa",
+        "मसाला": "masala",
+        "इडली": "idli",
+        "सांभर": "sambar",
+        "साम्भर": "sambar",
+        "बिरयानी": "biryani",
+        "बिरियानी": "biryani",
+        "चिकन": "chicken",
+        "मटन": "mutton",
+        "पनीर": "paneer",
+        "गुलाब जामुन": "gulab jamun",
+        "रसमलाई": "rasmalai",
+        "मिठाई": "dessert",
+        "मीठा": "sweet",
+        "थाली": "thali",
+        "पराठा": "paratha",
+        "वड़ा": "vada",
+        "चावल": "rice",
+        "अंडा": "egg",
+        "अंडे": "egg",
+        "मछली": "fish",
+        "शाकाहारी": "veg",
+        "वेज": "veg",
+        "जैन": "jain",
+        "तीखा": "spicy",
+        "कम मिर्च": "mild",
+        "मूंगफली": "peanuts",
+        "मूँगफली": "peanuts",
+        "दूध": "milk",
+        "बिना": "without",
+        "के बिना": "without",
+        "मत डालना": "no",
+        "एलर्जी": "allergy",
+        "से एलर्जी है": "allergy",
+        "रुपये": "rupees",
+        "रुपए": "rupees",
+        "से कम": "under",
+        "के अंदर": "under",
+        "मिनट": "minutes",
+        "में": "in",
+        "दिखाओ": "show",
+        "दिखाइए": "show",
+        "पहला": "first",
+        "पहली": "first",
+        "दूसरा": "second",
+        "दूसरी": "second",
+        "तीसरा": "third",
+        "कार्ट": "cart",
+        "कार्ट दिखाओ": "show cart",
+        "कार्ट दिखाइए": "show cart",
+        "हटाओ": "remove",
+        "हटा दो": "remove",
+        "दोनों": "both",
+        "बदल दो": "swap",
+        "रद्द": "cancel",
+        "कहाँ है": "where is my order",
+        "जोड़ दो": "add",
+        "जोड़ें": "add",
+        "करो": "kar do",
+        "करना": "kar do",
+    }
+    text = re.sub(r"(?:ऑर्डर|आर्डर)\s+मत\s+(?:करो|करना|करिए|करें)", "do not order", text)
+    if re.search(r"[\u0900-\u097f]", text):
+        phrases = "|".join(sorted(words, key=len, reverse=True))
+        text = re.sub(
+            rf"(?<![\w\u0900-\u097f])(?:{phrases})(?![\w\u0900-\u097f])",
+            lambda m: words[m[0]],
+            text,
+        )
+    text = re.sub(r"\baur\b", "and", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:pehla|pehli|pahla)\b", "first", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:dusra|doosra|dusri)\b", "second", text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:teesra|tisra)\b", "third", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"\b(?:order kar (?:do|dijiye|dena)|order karo)\b", "place order", text, flags=re.IGNORECASE
+    )
+    text = re.sub(
+        r"\b(?:mat order karo|order mat karo|order mat karna)\b",
+        "do not order",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r"\b(?:do|two) kar do\b", "make it two", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"\b(peanuts?|moongfali|milk|egg) (?:nahi|nahin)(?: chahiye| want)?\b",
+        r"no \1",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"\b(?:order do not|order mat kar do)\b", "do not order", text, flags=re.IGNORECASE
+    )
+    text = re.sub(
+        r"\b(dosa|idli|biryani|paneer|chicken|gulab jamun) (?:nahi|nahin)(?: want| chahiye)?\b",
+        r"no \1",
+        text,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(r"\b(\d+) minutes in\b", r"in \1 minutes", text)
+    text = re.sub(r"\b(peanuts?|milk|egg) (?:without|no|allergy)\b", r"no \1", text)
+    text = re.sub(r"\b(?:order|place order) cancel\b", "cancel order", text)
+    text = re.sub(r"\b(?:order|my order) where is my order\b", "where is my order", text)
+    text = re.sub(r"\b(?:dikhao|dikhaiye)\b", "show", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(.+)\s+show$", r"show \1", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"\b(\d+)\s*(?:rupees?|rupaye|rs)?\s*(?:under|se kam|ke andar)\b",
+        r"under \1",
+        text,
+        flags=re.IGNORECASE,
+    )
+    return text.strip()
+
+
 def dish_requests(text):
     """Recognize coordinated dish requests while leaving single-dish modifiers intact."""
     if re.search(r"\b(?:swap|replace|remove|make it|make that)\b", text, re.IGNORECASE):

@@ -43,7 +43,10 @@ Gemini can extract an intent through a function declaration. A local parser hand
 common English and Hinglish requests when no model is configured. The controller
 intersects dietary constraints, selects real menu items and uses the ordering tools.
 The latest non-cancelled order supports repeat ordering. The browser handles
-speech input, and the server generates replies in Gemini’s Kore voice.
+speech input, and the server generates replies in Azure’s Neerja Indic voice.
+The phone panel formats spoken replies by language. Hindi and Hinglish requests
+use the same cart and confirmation checks as English. Speech failures trigger
+an optional standby and a per-process cooldown for the failed resource.
 
 Group invitations expire after one hour and are scoped to a single restaurant.
 Each line stores participant quantities. The host sees updates via a cart event

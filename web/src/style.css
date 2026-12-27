@@ -239,6 +239,9 @@ dialog .profile-form { margin: 0; border: 0 }
 .evaluation small { color:var(--muted) }
 .voice-call { text-align:center; display:grid; gap:12px; padding-top:8px }
 .voice-call img { width:62px; margin:auto }
+.call-languages { display:flex; flex-wrap:wrap; justify-content:center; gap:5px }
+.call-languages .pill { padding:6px 10px; font-size:13px }
+.call-languages [aria-pressed=true] { background:var(--green); color:white; border-color:var(--green) }
 .voice-call p { margin:0; line-height:1.5 }
 .voice-call .call-status { color:var(--green); font-weight:700 }
 .voice-call form { text-align:left }

@@ -22,7 +22,7 @@ from . import memory
 from .auth import UserID, bearer, digest
 from .commerce import CartRules, MenuItem
 from .db import Conversation, Order, Session, User
-from .language import Intent, browsing, dish_requests, interpret, parse
+from .language import Intent, browsing, dish_requests, interpret, normalize_request, parse
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
@@ -611,12 +611,14 @@ class Genie:
         )
 
     async def turn(self, text):
+        text = normalize_request(text)
         normalized = text.lower().strip(" .!?")
         clean = " ".join(re.sub(r"[,!.?]+", " ", normalized).split())
         explicit_checkout = CHECKOUT.fullmatch(clean) or CHECKOUT.fullmatch(
             re.sub(r"(?:go ahead) and ", "", clean, count=1)
         )
         agreed = normalized in YES or bool(GO_AHEAD.fullmatch(clean))
+        agreed |= bool(re.fullmatch(r"(?:ji )?(?:haan|han|ha)(?: ji| please| place order)?", clean))
         approved = agreed or explicit_checkout
         self.cart = await self.call("view_cart")
         if self.state.get("version") != self.cart["version"]:
@@ -631,9 +633,14 @@ class Genie:
                     "A guest changed your cart. Please review the updated order before confirming.",
                 )
             self.state.clear()
-        if normalized in NO or re.fullmatch(
-            r"(?:no\s+)?(?:don't|don’t|do not)\s+(?:place(?: (?:the|my|this) order| it)?|order)",
-            clean,
+        if (
+            normalized in NO
+            or clean
+            in {"nahi ji", "ji nahi", "nahi please", "nahi order", "order nahi", "nahi place order"}
+            or re.fullmatch(
+                r"(?:(?:no|nahi|nahin)\s+)?(?:don't|don’t|do not)\s+(?:place(?: (?:the|my|this) order| it)?|order)",
+                clean,
+            )
         ):
             for key in ("preview", "available_dishes", "alternative", "quantity_edit"):
                 self.state.pop(key, None)

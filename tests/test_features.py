@@ -373,6 +373,37 @@ def test_partial_availability_requires_a_new_preview(client, profile):
     assert message(client, headers, "Yes go ahead")["status"] == "placed"
 
 
+@pytest.mark.parametrize(
+    "request_text, decline, confirm",
+    [
+        ("मुझे दो डोसा और एक गुलाब जामुन चाहिए", "नहीं, ऑर्डर मत करो", "हाँ, ऑर्डर कर दो"),
+        ("Mujhe do dosa aur ek gulab jamun chahiye", "nahi", "haan order kar do"),
+    ],
+)
+def test_multilingual_checkout(client, profile, request_text, decline, confirm):
+    headers = token(client, {**profile, "budget": 1000})
+    result = message(client, headers, request_text)
+    assert result["status"] == "preview"
+    assert sorted(item["quantity"] for item in result["cart"]["items"]) == [1, 2]
+    assert message(client, headers, decline)["status"] == "declined"
+    assert message(client, headers, confirm)["status"] == "preview"
+    assert not client.get("/api/orders", headers=headers).json()
+    assert message(client, headers, confirm)["status"] == "placed"
+    assert len(client.get("/api/orders", headers=headers).json()) == 1
+
+
+def test_hindi_large_order_and_limits(client, profile):
+    headers = token(client, {**profile, "budget": 5000})
+    result = message(client, headers, "मुझे १० डोसा चाहिए")
+    assert result["status"] == "preview" and result["cart"]["total"] > 2000
+    assert message(client, headers, "हाँ")["status"] == "reconfirm"
+    assert not client.get("/api/orders", headers=headers).json()
+    assert message(client, headers, "जी हाँ")["status"] == "placed"
+    result = message(client, headers, "मुझे दो डोसा ४०० रुपये के अंदर चाहिए")
+    assert result["status"] == "refuse" and not result["cart"]["items"]
+    assert message(client, headers, "हाँ")["status"] != "placed"
+
+
 @contextmanager
 def closed_restaurant(restaurant_id):
     with Session.begin() as db:

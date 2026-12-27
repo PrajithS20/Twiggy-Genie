@@ -9,7 +9,7 @@ import { api, chat, streamUpdates, type Reply, type Selection, type Cart, type D
 import { Evaluation } from './Evaluation'
 import { GroupOrder, ShareOrder } from './GroupOrder'
 import { ProfileForm } from './ProfileForm'
-import { dictate, spokenReply } from './voice'
+import { dictate, greetings, spokenReply, type Language } from './voice'
 import './style.css'
 
 type Turn = { question: string; answer: string; tools: ToolCall[]; status: string; result?: Reply }
@@ -48,6 +48,10 @@ function GenieApp() {
   const [listening, setListening] = useState(false)
   const [voice, setVoice] = useState(false)
   const [calling, setCalling] = useState(false)
+  const [language, setLanguage] = useState<Language>(() => {
+    const saved = localStorage.getItem('twiggy-call-language')
+    return saved === 'hi' || saved === 'hinglish' ? saved : 'en'
+  })
   const [callSide, setCallSide] = useState<'left'|'right'>('right')
   const [callMinimized, setCallMinimized] = useState(false)
   const [callReply, setCallReply] = useState('')
@@ -155,7 +159,7 @@ function GenieApp() {
     return () => { active = false; controller.abort(); window.clearInterval(timer) }
   }, [token,busy,cart?.shared])
 
-  async function speak(text: string) {
+  async function speak(text: string, mode: Language = calling ? language : 'en') {
     stopPlayback.current?.()
     setVoiceError('')
     const request = new AbortController()
@@ -179,7 +183,7 @@ function GenieApp() {
       const response = await fetch('/api/speech', {
         method:'POST', signal:request.signal,
         headers:{'Content-Type':'application/json', Authorization:'Bearer '+token},
-        body:JSON.stringify({text:text.slice(0,1200)})
+        body:JSON.stringify({text:text.slice(0,1200),language:mode})
       })
       if (!response.ok) throw new Error('Speech service unavailable')
       const clip = await response.blob()
@@ -191,7 +195,7 @@ function GenieApp() {
       audio.onerror = () => {
         finish()
         if (!request.signal.aborted) {
-          retryVoice.current = () => void speak(text)
+          retryVoice.current = () => void speak(text,mode)
           setVoiceError('Genie’s voice could not play.')
         }
       }
@@ -209,7 +213,7 @@ function GenieApp() {
             setVoiceError('Tap to hear Genie.')
           } else {
             finish()
-            retryVoice.current = () => void speak(text)
+            retryVoice.current = () => void speak(text,mode)
             setVoiceError('Genie’s voice could not play.')
           }
         }
@@ -219,7 +223,7 @@ function GenieApp() {
       finish()
       if (!request.signal.aborted) {
         setPreparingAudio(false)
-        retryVoice.current = () => void speak(text)
+        retryVoice.current = () => void speak(text,mode)
         setVoiceError('Genie’s voice is temporarily unavailable.')
       }
     }
@@ -229,7 +233,7 @@ function GenieApp() {
     if (listening) return recognition.current?.stop()
     stopPlayback.current?.()
     setError('')
-    recognition.current = dictate(setDraft, () => setListening(false), setError)
+    recognition.current = dictate(setDraft, () => setListening(false), setError, calling ? language : 'en')
     setListening(Boolean(recognition.current))
     if (recognition.current && !calling) setVoice(true)
   }
@@ -243,9 +247,17 @@ function GenieApp() {
     setCallMinimized(false)
     callActive.current = true
     setCalling(true)
-    const greeting = 'Hi, it’s Genie! What are you in the mood for today?'
+    const greeting = greetings[language]
     setCallReply(greeting)
-    void speak(greeting)
+    void speak(greeting,language)
+  }
+
+  function changeLanguage(mode: Language) {
+    setLanguage(mode)
+    localStorage.setItem('twiggy-call-language',mode)
+    const line = callResult ? spokenReply(callResult,mode) : greetings[mode]
+    setCallReply(line)
+    void speak(line,mode)
   }
 
   function endCall() {
@@ -289,7 +301,7 @@ function GenieApp() {
           setCart(event.cart)
           if (event.order) setOrder(event.order)
           changeLast(t => ({...t,status:event.status,answer:event.reply,result:event}))
-          const line = spokenReply(event)
+          const line = spokenReply(event, isCall ? language : 'en')
           if (isCall && callActive.current) {
             setCallResult(event)
             setCallReply(line)
@@ -451,6 +463,14 @@ function GenieApp() {
           <button type="button" className="pill" onClick={()=>setCallMinimized(true)}>Minimize</button>
         </div>
         <div className="voice-call">
+          <div className="call-languages" role="group" aria-label="Call language">
+            {(['en','hi','hinglish'] as const).map(mode=>
+              <button type="button" key={mode} className="pill" aria-pressed={mode===language}
+                disabled={busy || listening} onClick={()=>changeLanguage(mode)}>
+                {mode==='en' ? 'English' : mode==='hi' ? 'हिंदी' : 'Hinglish'}
+              </button>
+            )}
+          </div>
           <img src="/genie.png" alt=""/>
           <p className="call-status" role="status">{busy ? 'Checking your request…' : listening ? 'Listening…' : speaking ? 'Genie is speaking' : preparingAudio ? 'Preparing voice…' : 'In-app call with Genie'}</p>
           <p aria-live="polite">{callReply}</p>

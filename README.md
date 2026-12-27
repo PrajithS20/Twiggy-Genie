@@ -26,8 +26,10 @@ Choose **Phone call** to talk to Genie in the browser. Tap **Talk**, speak at
 your own pace, tap **Done speaking**, then review and send the transcript.
 You can choose a suggested dish by saying “first”, “second”, or “third”.
 The usual cart review and explicit checkout confirmation apply in the call.
-Genie speaks a short conversational reply using Gemini’s Kore voice for every
-account. If audio is unavailable, the reply stays visible and you can retry it.
+Choose English, हिंदी or Hinglish in the call panel. The browser remembers the
+selection and uses Indian English or Hindi for dictation. Review the transcript
+before sending it. Azure Speech uses Neerja Indic for all three modes.
+If audio is unavailable, the reply stays visible and you can retry it.
 Move the call panel to either side on desktop or minimize it while checking
 the cart. You can request multiple named dishes in one turn, including from
 different restaurants. Checkout shows each restaurant’s estimate and the time
@@ -38,6 +40,12 @@ The [live Genie app](https://twiggy-genie-5s3h.onrender.com/) runs on Render
 with Neon PostgreSQL. Connect a Streamable HTTP client to
 https://twiggy-genie-5s3h.onrender.com/mcp using the bearer token from
 the [test identity endpoint](#test-identity) on the same host.
+
+Set `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` on the server for speech.
+The optional `AZURE_SPEECH_BACKUP_KEY` and `AZURE_SPEECH_BACKUP_REGION` point
+to a separate standby resource. The server caches greetings per language and
+tries the standby on a primary outage or rate limit. It retries the primary
+after the cooldown. Keep the keys in the server environment or ignored `.env`.
 
 Set `GEMINI_API_KEY` in the server environment to enable Gemini 3.1 Flash-Lite
 intent extraction. Without a key, Genie uses a local rules-based language parser.

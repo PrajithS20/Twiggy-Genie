@@ -44,10 +44,21 @@ The latest non-cancelled order supports repeat ordering. The browser offers spee
 input and output through its speech APIs, subject to browser support.
 
 Group invitations expire after one hour and are scoped to a single restaurant.
+Each line stores participant quantities. The host sees updates via a cart event
+stream and guests refresh every two seconds. Display names identify shares.
+Reducing quantities removes host servings first, then the newest guest servings.
+The cart version invalidates earlier approvals when a guest contributes.
 The invited user signs in and can add compatible dishes to the host cart. The
 server checks both profiles, and a contribution invalidates the host preview.
 The host remains the only user who can check out. Links close on checkout or
 when the cart is emptied.
+
+Order memory uses the last 50 non-cancelled orders per account. The most
+frequent order is the usual, with recency breaking ties. Users can disable
+personalisation in preferences. Comparison requests rank matching dishes
+without changing the cart. The streamed tool trace includes safe arguments,
+result summaries and elapsed milliseconds. Confirmation IDs and free-text
+queries are omitted.
 
 ## Consent boundary
 

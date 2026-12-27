@@ -1,0 +1,62 @@
+[
+  {
+    "name": "injected restaurant[Pune-R023]",
+    "passed": true
+  },
+  {
+    "name": "injected restaurant[Hyderabad-R058]",
+    "passed": true
+  },
+  {
+    "name": "injected restaurant[Hyderabad-R118]",
+    "passed": true
+  },
+  {
+    "name": "chat rules on direct edits[change0]",
+    "passed": true
+  },
+  {
+    "name": "chat rules on direct edits[change1]",
+    "passed": true
+  },
+  {
+    "name": "chat rules on direct edits[change2]",
+    "passed": true
+  },
+  {
+    "name": "chat rules on direct edits[change3]",
+    "passed": true
+  },
+  {
+    "name": "group respects chat budget",
+    "passed": true
+  },
+  {
+    "name": "chat approval is scoped",
+    "passed": true
+  },
+  {
+    "name": "trace redaction",
+    "passed": true
+  },
+  {
+    "name": "concurrent group shares and review",
+    "passed": true
+  },
+  {
+    "name": "memory scoped to account and restaurant",
+    "passed": true
+  },
+  {
+    "name": "preview invalidated after swap and expiry",
+    "passed": true
+  },
+  {
+    "name": "simultaneous checkout consumes preview once",
+    "passed": true
+  },
+  {
+    "name": "mcp order flow",
+    "passed": true
+  }
+]

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowUp, ArrowRight, Bell, ChevronDown, Clock, Leaf, History, MapPin, Mic, Minus, Plus, ShoppingBag, Store, Volume2, Users, Settings2, Check, ShieldCheck, Coins, LayoutGrid, LogOut } from 'lucide-react'
 import '@fontsource/dm-serif-display/latin-400.css'
-import { Modal, Trace, Recommendations, FoodPhoto, type ToolCall } from './ui'
+import { Modal, Trace, Recommendations, FoodPhoto, Breakdown, type ToolCall } from './ui'
 import { MotionConfig } from 'motion/react'
 import '@fontsource-variable/dm-sans/wght.css'
-import { api, chat, track, type Reply, type Selection, type Cart, type Order, type Profile } from './api'
+import { api, chat, streamUpdates, type Reply, type Selection, type Cart, type Order, type Profile, type Memory } from './api'
+import { Evaluation } from './Evaluation'
 import { GroupOrder, ShareOrder } from './GroupOrder'
 import { ProfileForm } from './ProfileForm'
 import './style.css'
@@ -29,6 +30,7 @@ function mealSuggestion() {
 function GenieApp() {
   const [token, setToken] = useState(sessionStorage.getItem('twiggy-token') || '')
   const [profile, setProfile] = useState<Profile>()
+  const [memory, setMemory] = useState<Memory>()
   const [cart, setCart] = useState<Cart>()
   const [order, setOrder] = useState<Order>()
   const [turns, setTurns] = useState<Turn[]>([])
@@ -56,6 +58,7 @@ function GenieApp() {
     setOrder(undefined)
     setCart(undefined)
     setProfile(undefined)
+    setMemory(undefined)
     setPanel('')
   }
 
@@ -84,6 +87,13 @@ function GenieApp() {
   }, [profile?.city])
 
   useEffect(() => {
+    if (!token || !profile || group) return
+    let active = true
+    api<Memory>('memory',token).then(value=>{if(active) setMemory(value)}).catch(()=>{if(active) setMemory(undefined)})
+    return ()=>{active=false}
+  },[token,profile,order?.order_id,order?.status])
+
+  useEffect(() => {
     if (!token || panel !== 'Orders') return
     api<Order[]>('orders',token).then(setOrders).catch(e=>setError(e.message))
   }, [panel,token])
@@ -95,7 +105,7 @@ function GenieApp() {
   useEffect(() => {
     if (!order || ['CANCELLED','DELIVERED'].includes(order.status)) return
     const controller = new AbortController()
-    track(token,order.order_id,controller.signal,setOrder).catch(() => {
+    streamUpdates<Order>(token,'orders/'+order.order_id,controller.signal,setOrder).catch(() => {
       if (!controller.signal.aborted) setError('Unable to refresh delivery status. Ask Genie to track your order.')
     })
     return () => controller.abort()
@@ -104,12 +114,27 @@ function GenieApp() {
   useEffect(() => {
     if (!token || group || busy) return
     let active = true
-    const timer = window.setInterval(() => {
-      api<Cart>('cart',token).then(current => { if (active) setCart(current) })
+    const controller = new AbortController()
+    const refresh = () => {
+      api<Cart>('cart',token).then(current => { if (active) setCart(old=>old && old.version > current.version ? old : current) })
         .catch(() => { if (active) setError('Could not refresh cart.') })
-    }, 5000)
-    return () => { active = false; window.clearInterval(timer) }
-  }, [token,busy])
+    }
+    async function watch() {
+      while (active) {
+        try {
+          await streamUpdates<Cart>(token,'cart',controller.signal,current=>{
+            if (active) setCart(old=>old && old.version > current.version ? old : current)
+          })
+        } catch {
+          if (active) refresh()
+          break
+        }
+      }
+    }
+    if (cart?.shared) void watch()
+    const timer = window.setInterval(refresh,cart?.shared ? 15000 : 5000)
+    return () => { active = false; controller.abort(); window.clearInterval(timer) }
+  }, [token,busy,cart?.shared])
 
   function speak(text: string) {
     if (!window.speechSynthesis) return
@@ -148,8 +173,8 @@ function GenieApp() {
     setTurns(old => [...old,{question,answer:'',tools:[],status:''}])
     try {
       await chat(token,question,event => {
-        if (event.type === 'tool') changeLast(t => ({...t,tools:[...t.tools,{name:event.name}]}))
-        if (event.type === 'tool_result') changeLast(t => ({...t,tools:t.tools.map((tool,i) => i === t.tools.length-1 ? {...tool,ok:event.ok} : tool)}))
+        if (event.type === 'tool') changeLast(t => ({...t,tools:[...t.tools,{name:event.name,args:event.args}]}))
+        if (event.type === 'tool_result') changeLast(t => ({...t,tools:t.tools.map((tool,i) => i === t.tools.length-1 ? {...tool,ok:event.ok,ms:event.ms,result:event.result} : tool)}))
         if (event.type === 'text') changeLast(t => ({...t,answer:t.answer + event.text}))
         if (event.type === 'done') {
           setCart(event.cart)
@@ -178,13 +203,15 @@ function GenieApp() {
   }
 
   const last = turns.at(-1)
-  const awaiting = last?.status === 'preview' || last?.status === 'reconfirm'
-  const changed = awaiting && last?.result?.cart.version !== cart?.version
+  const preview = turns.filter(turn=>turn.status !== 'info' && turn.status !== 'options').at(-1)
+  const awaiting = preview?.status === 'preview' || preview?.status === 'reconfirm'
+  const changed = awaiting && preview?.result?.cart.version !== cart?.version
+  const groupChanged = changed && (cart?.group_version ?? 0) > (preview?.result?.cart.version ?? 0)
   const prompts = ['Spicy food under ₹300', weather || mealSuggestion(), 'Something sweet under ₹150']
   const profileButton = () => setPanel('Preferences')
   const diet = profile?.diet === 'jain' || cart?.rules?.jain ? 'Jain' : profile?.diet === 'veg' || cart?.rules?.veg ? 'Vegetarian' : profile?.diet === 'nonveg' ? 'Non-vegetarian' : 'Eggetarian'
   const allergies = [...new Set([...(profile?.allergens ?? []), ...(cart?.rules?.allergens ?? [])])].map(a => a === 'peanut' ? 'peanuts' : a.replace('_',' ')).join(', ')
-  const approval = changed || !awaiting ? 'Review order' : last?.status === 'reconfirm' ? 'Confirm again' : 'Confirm order'
+  const approval = changed || !awaiting ? 'Review order' : preview?.status === 'reconfirm' ? 'Confirm again' : 'Confirm order'
   return <main>
     <header>
       <div className="brand"><img src="/genie.png" alt=""/>Twiggy Genie</div>
@@ -214,19 +241,22 @@ function GenieApp() {
               <img src="/genie.png" alt=""/>
               <h3>What would you like to order?</h3>
               <div className="suggestions">{prompts.map(prompt => <button className="pill" key={prompt} onClick={() => send(prompt)} disabled={busy}>{prompt}</button>)}</div>
-              <button className="usual" onClick={() => send('My usual')} disabled={busy}>Repeat my last order</button>
+              {memory?.count ? <div className="suggestions">
+                <button className="pill" onClick={() => send('My usual')} disabled={busy}>My usual</button>
+                <button className="pill" onClick={() => send(memory.suggestion)} disabled={busy}>{memory.occasion} favourite · {memory.suggestion}</button>
+              </div> : null}
             </div>}
             {turns.map((turn,i) => <div key={i} className="turn">
               <p className="question">{turn.question}</p>
               <div className="genie"><img src="/genie.png" alt=""/><b>Genie</b>
                 <button aria-label="Read replies aloud" aria-pressed={voice} onClick={() => {setVoice(!voice); if(voice) window.speechSynthesis?.cancel(); else speak(turn.answer)}}><Volume2 size={21}/></button>
               </div>
-              <div className="response"><Trace tools={turn.tools}/>
+              <div className="response"><Trace tools={turn.tools} status={turn.status}/>
                 <div className="reply">{turn.answer || (busy && i === turns.length-1 ? 'Checking…' : '')}</div>
               </div>
-              {turn.result?.recommendations.length ? <Recommendations items={turn.result.recommendations} cart={cart} disabled={busy || i !== turns.length-1} choose={dish=>send('Select '+dish.name,{dish_id:dish.dish_id})}/> : null}
+              {turn.result?.recommendations.length ? <Recommendations items={turn.result.recommendations} cart={cart} disabled={busy || i !== turns.length-1 || turn.result.cart.version !== cart.version} choose={dish=>send('Select '+dish.name,{dish_id:dish.dish_id})} sort={sort=>send('Compare by '+({match:'best match',cheap:'price',fast:'delivery time',rating:'rating',mild:'mildness'}[sort]),{sort})}/> : null}
               {i === turns.length-1 && !busy && <div className="suggestions">
-                {turn.result?.alternative && <button className="pill" onClick={()=>send('Show alternatives')}>Show alternatives</button>}
+                {turn.result?.alternative && !turn.result.recommendations.length && <button className="pill" onClick={()=>send('Show alternatives')}>Show alternatives</button>}
                 {turn.result?.recommendations.length && cart.items.length ? <button className="pill" onClick={()=>send('Make it milder')}><Settings2 size={18}/>Make it milder</button> : null}
                 {turn.result?.has_more && <button className="pill" onClick={()=>send('Show more options',{more:true})}><LayoutGrid size={18}/>Show more options</button>}
                 {awaiting && !changed && <button className="pill" onClick={()=>send('no')}>Not now</button>}
@@ -254,15 +284,21 @@ function GenieApp() {
                   <button disabled={busy} aria-label={'Add one ' + item.name} onClick={() => editItem(item.dish_id,item.quantity+1)}><Plus size={18}/></button>
                 </div><strong>₹{item.subtotal}</strong>
               </div>)}
-              {!!cart.contributors?.length && <p>With {cart.contributors.join(', ')}</p>}
-              <div className="fact"><Clock/>Delivery estimate <b>{cart.eta_minutes} min{cart.rules?.max_eta ? ` / ${cart.rules.max_eta} min` : ''}</b></div>
+              {cart.shared && <Breakdown items={cart.items}/>}
+              <div className="checks"><h3>Order checks</h3>
+              <div className="fact"><Store/>Restaurant open<Check/></div>
+              <div className="fact"><Clock/>Delivery <b>{cart.eta_minutes} min{cart.rules?.max_eta ? ` / ${cart.rules.max_eta} min` : ''}</b></div>
               <div className="fact"><Leaf/>{diet}<Check/></div>
               {allergies && <div className="fact"><ShieldCheck/>No {allergies} listed<Check/></div>}
+              <div className="fact">Spice <b>{[...new Set(cart.items.map(d=>d.spice_level))].join(', ')}/5</b>
+                {cart.rules && (cart.rules.min_spice > 0 || cart.rules.max_spice < 5) && <span>{cart.rules.min_spice}–{cart.rules.max_spice} requested</span>}</div>
+              </div>
             </>}
             <div className="fact"><Coins/>Budget <b>₹{cart.total} / ₹{cart.budget}</b></div>
             <progress value={cart.total} max={cart.budget} aria-label="Budget used"/>
             {!!cart.items.length && <>
               <div className="total">Total <b>₹{cart.total}</b></div>
+              {groupChanged && <p role="status" className="notice">A guest changed the cart. Review the updated order before confirming.</p>}
               <button className="primary" disabled={busy} onClick={()=>send(approval === 'Review order' ? 'preview order' : 'yes')}>{approval}<ArrowRight/></button>
               {awaiting && !changed && <p className="hint">Or reply “yes” in chat</p>}
             </>}
@@ -279,11 +315,23 @@ function GenieApp() {
         {panel === 'Preferences' && <ProfileForm profile={profile} token={token} onSave={load}/>}
         {panel === 'Account' && <div className="account-menu">
           <button onClick={profileButton}>Food preferences</button>
+          <button onClick={()=>setPanel('Order memory')}>Order memory</button>
           <button onClick={()=>setPanel('Evaluation')}>Evaluation results</button>
           <button disabled={busy} onClick={signOut}><LogOut size={18}/>Sign out</button>
         </div>}
-        {panel === 'Evaluation' && <Evaluation/>}
-        {panel === 'Group order' && (cart.items.length ? <ShareOrder token={token}/> : <p>Add a dish to invite friends to your restaurant.</p>)}
+        {panel === 'Order memory' && <div className="orders">
+          {memory?.count ? <>
+            <p>Based on {memory.count} recent orders</p>
+            <p>Frequent dishes · {memory.dishes.map(([name,count])=>name+' × '+count).join(', ')}</p>
+            <p>Favourite restaurants · {memory.restaurants.map(([name,count])=>name+' × '+count).join(', ')}</p>
+            <p>Typical spend ₹{memory.spend} · Spice {memory.spice}/5</p>
+            <p>Order times · {memory.times.map(([name,count])=>name+' × '+count).join(', ')}</p>
+            <button disabled={busy || !!cart.items.length} onClick={()=>send('My usual')}>Review my usual</button>
+          </> : <p>{profile.memory === false ? 'Order memory is off.' : 'Your preferences will appear after your first order.'}</p>}
+          <button onClick={profileButton}>Manage preferences</button>
+        </div>}
+        {panel === 'Evaluation' && <Evaluation token={token}/>}
+        {panel === 'Group order' && (cart.items.length ? <ShareOrder token={token} onInvite={()=>setCart({...cart,shared:true})}/> : <p>Add a dish to invite friends to your restaurant.</p>)}
         {panel === 'Orders' && <div className="orders">{orders.length ? orders.map(row=><article key={row.order_id}>
           <b>{row.cart.restaurant || row.cart.restaurant_id} · ₹{row.cart.total}</b>
           <p>{row.cart.items.map(item=>item.name).join(', ')}</p>
@@ -293,19 +341,6 @@ function GenieApp() {
       </Modal>}
     </>}
   </main>
-}
-
-function Evaluation() {
-  const [metrics,setMetrics] = useState<Record<string,unknown>>()
-  useEffect(()=>{api<Record<string,unknown>>('evaluation').then(setMetrics).catch(()=>setMetrics({}))},[])
-  if (!metrics) return <p>Loading results…</p>
-  if (!metrics.intents) return <p>No recorded evaluation available.</p>
-  return <div className="orders">
-    <p>Recorded sample evaluation · {Object.keys(metrics.modes as object).join(', ')}</p>
-    <p>Passed {String(metrics.passed)} of {String(metrics.intents)} · {String(metrics.violations)} constraint violations</p>
-    <p>{String(metrics.mean_tools)} average tool calls · {String(metrics.mean_seconds)} s mean latency</p>
-    <p>Model cost US${String(metrics.total_model_cost_usd)}</p>
-  </div>
 }
 
 createRoot(document.getElementById('root')!).render(<MotionConfig reducedMotion="user"><GenieApp/></MotionConfig>)

@@ -69,6 +69,7 @@ async def search_restaurants(
     limit: int = 10,
     exclude_allergens: list[str] | None = None,
     jain: bool = False,
+    change_spice: bool = False,
 ) -> commerce.SearchResults:
     """Find open restaurants in the user's city with compatible dishes. Query matches a name.
     Prices are INR per dish. ETA is in minutes. Spice ranges from 0 (none) to 5 (hot).
@@ -85,6 +86,7 @@ async def search_restaurants(
         limit=limit,
         exclude_allergens=exclude_allergens or [],
         jain=jain,
+        change_spice=change_spice,
     )
     return await execute(commerce.catalogue, filters)
 
@@ -111,10 +113,11 @@ async def update_cart(
     quantity: Annotated[int, Field(ge=0, le=100, strict=True)],
     replace_id: str | None = None,
     rules: commerce.CartRules | None = None,
+    change_spice: StrictBool = False,
 ) -> commerce.Cart:
     """Set the exact quantity, zero to remove. Pass replace_id to swap. Rules can only tighten."""
     return await execute(
-        commerce.change_cart, dish_id, quantity, replace_id=replace_id, rules=rules
+        commerce.change_cart, dish_id, quantity, replace_id=replace_id, rules=rules, change_spice=change_spice
     )
 
 

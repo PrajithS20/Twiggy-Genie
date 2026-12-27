@@ -30,6 +30,7 @@ ALLERGENS = {"dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"}
 
 class Profile(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    memory: bool = True
     city: str
     diet: Literal["veg", "jain", "eggetarian", "nonveg"]
     allergens: list[str] = Field(default_factory=list, max_length=20)

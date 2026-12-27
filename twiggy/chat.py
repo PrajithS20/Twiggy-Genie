@@ -2,9 +2,10 @@ import asyncio
 import json
 import logging
 import re
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, Request
@@ -17,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
+from . import memory
 from .auth import UserID, bearer, digest
 from .commerce import CartRules, MenuItem
 from .db import Conversation, Order, Session, User
@@ -29,6 +31,7 @@ NO = {"no", "no thanks", "nahi", "nahin", "stop", "don't order", "do not order"}
 
 
 class Message(BaseModel):
+    sort: Literal["match", "cheap", "fast", "rating", "mild"] | None = None
     text: str = Field(min_length=1, max_length=1000, pattern=r"\S")
     dish_id: str | None = Field(None, pattern=r"^D\d{4}$")
     order_id: str | None = Field(None, pattern=r"^[a-f0-9]{32}$")
@@ -110,9 +113,37 @@ class Genie:
         self.order = None
 
     async def call(self, tool, **args):
-        self.events.put_nowait({"type": "tool", "name": tool})
+        safe_args = {
+            k: v for k, v in args.items() if k not in ("confirmation_id", "order_id", "query")
+        }
+        self.events.put_nowait({"type": "tool", "name": tool, "args": safe_args})
+        start = time.perf_counter()
         result = await self.session.call_tool(tool, args)
-        self.events.put_nowait({"type": "tool_result", "name": tool, "ok": not result.isError})
+        data = result.structuredContent or {}
+        outcome = {}
+        if "restaurants" in data:
+            outcome = {
+                "restaurants": len(data["restaurants"]),
+                "dishes": sum(len(r["dishes"]) for r in data["restaurants"]),
+            }
+        elif "items" in data or "cart" in data:
+            cart = data.get("cart", data)
+            outcome = {
+                "total": cart["total"],
+                "servings": sum(d["quantity"] for d in cart["items"]),
+                "eta_minutes": cart["eta_minutes"],
+            }
+            if "status" in data:
+                outcome["status"] = data["status"]
+        self.events.put_nowait(
+            {
+                "type": "tool_result",
+                "name": tool,
+                "ok": not result.isError,
+                "ms": round((time.perf_counter() - start) * 1000),
+                "result": outcome,
+            }
+        )
         if result.isError:
             raise ToolFailure(result.content[0].text.split("Error executing tool ")[-1])
         return result.structuredContent
@@ -179,12 +210,13 @@ class Genie:
         self.state.pop("recommendations", None)
         return await self.preview()
 
-    def rules(self, intent):
-        return CartRules.model_validate(self.cart["rules"]).tighten(
-            CartRules.model_validate(intent.model_dump())
-        )
+    def rules(self, intent, change_spice=False):
+        current = CartRules.model_validate(self.cart["rules"])
+        if change_spice:
+            current.min_spice, current.max_spice = 0, 5
+        return current.tighten(CartRules.model_validate(intent.model_dump()))
 
-    async def find(self, intent, text, *, cheaper=False, similar_to=None):
+    async def find(self, intent, text, *, cheaper=False, similar_to=None, alternative=False):
         items = self.cart["items"]
         swapping = intent.action == "swap"
         old = None
@@ -223,7 +255,8 @@ class Genie:
                 "What kind of food would you like, for example a dosa, biryani, or dessert?",
             )
         quantity = intent.quantity or (old["quantity"] if old else 1)
-        rules = self.rules(intent)
+        change_spice = bool(old and (intent.max_spice < 5 or intent.min_spice > 0))
+        rules = self.rules(intent, change_spice)
         limit = min(self.cart["budget"], rules.max_total or self.cart["budget"])
         remaining = limit - self.cart["total"] + (old["subtotal"] if old else 0)
         if cheaper and old:
@@ -241,8 +274,9 @@ class Genie:
             "search_restaurants",
             query=intent.query,
             cuisine=intent.cuisine,
-            min_spice=intent.min_spice,
-            max_spice=intent.max_spice,
+            min_spice=rules.min_spice,
+            max_spice=rules.max_spice,
+            change_spice=change_spice,
             max_price=remaining // quantity,
             max_eta_minutes=eta,
             veg=veg,
@@ -265,7 +299,28 @@ class Genie:
         ]
         if not candidates:
             label = intent.query or intent.cuisine or "a matching dish"
+            if alternative:
+                return (
+                    "refuse",
+                    f"No dishes fit your ₹{limit} limit and preferences. Would you like to change the budget or delivery time?",
+                )
             self.state["alternative"] = intent.model_dump()
+            if (intent.query or intent.cuisine) and not self.message.dish_id:
+                substitute = intent.model_copy(update={"query": "", "cuisine": "", "light": True})
+                self.message.more = True
+                self.state["offset"] = -3
+                await self.find(substitute, text, alternative=True)
+                if self.recommendations:
+                    self.state["alternative"] = intent.model_dump()
+                    return (
+                        "refuse",
+                        f"I couldn’t find {label} in {self.profile['city']} within your limits. These alternatives fit your preferences. Choose one to review it.",
+                    )
+                self.state.pop("alternative", None)
+                return (
+                    "refuse",
+                    f"I couldn’t find {label} or alternatives within your limits. Would you like to change the budget or delivery time?",
+                )
             return (
                 "refuse",
                 f"I couldn’t find {label} within your preferences and ₹{limit} limit. Would you like to see alternatives?",
@@ -280,12 +335,41 @@ class Genie:
                 pair[1]["price"],
             ),
         )
+        sort = self.message.sort or (
+            self.state.get("sort", "match")
+            if self.message.more or self.message.dish_id
+            else "match"
+        )
+        criteria = {
+            "cheap": lambda p: p[1]["price"],
+            "fast": lambda p: p[1]["eta_minutes"],
+            "rating": lambda p: -p[1]["rating"],
+            "mild": lambda p: p[1]["spice_level"],
+        }
+        if sort != "match":
+            ranked.sort(key=criteria[sort])
         distinct = {}
         for restaurant, dish in ranked:
             distinct.setdefault(dish["name"].split(" (")[0], (restaurant, dish))
         options = list(distinct.values())
+        labels = {}
+        if sort == "match" and options:
+            featured = []
+            for label, key in (
+                ("Best match", None),
+                ("Fastest", criteria["fast"]),
+                ("Best value", criteria["cheap"]),
+            ):
+                pair = min(ranked, key=key) if key else options[0]
+                labels.setdefault(pair[1]["dish_id"], []).append(label)
+                if pair not in featured:
+                    featured.append(pair)
+            names = {pair[1]["name"].split(" (")[0] for pair in featured}
+            options = featured + [
+                pair for pair in options if pair[1]["name"].split(" (")[0] not in names
+            ]
         offset = self.state.get("offset", 0) if self.message.dish_id else 0
-        if self.message.more:
+        if self.message.more and not self.message.sort:
             offset = self.state.get("offset", 0) + 3
         if offset >= len(options):
             offset = 0
@@ -293,6 +377,7 @@ class Genie:
         self.has_more = len(options) > 3
         self.state.update(
             offset=offset,
+            sort=sort,
             search=intent.model_dump(),
             choices=[d["dish_id"] for _, d in page],
             cheaper=cheaper,
@@ -313,10 +398,15 @@ class Genie:
             if eta:
                 checks.append(f"{eta - dish['eta_minutes']} min within your delivery limit")
             self.recommendations.append(
-                {**dish, "restaurant": restaurant["name"], "checks": checks}
+                {
+                    **dish,
+                    "restaurant": restaurant["name"],
+                    "checks": checks,
+                    "labels": labels.get(dish["dish_id"], []),
+                }
             )
         self.state["recommendations"] = self.recommendations
-        if self.message.more:
+        if self.message.more or self.message.sort:
             return "options", "Here are more matching dishes. Choose one to update your cart."
         choice = self.message.dish_id
         if choice and not any(d["dish_id"] == choice for _, d in options):
@@ -328,6 +418,7 @@ class Genie:
                 dish_id=dish["dish_id"],
                 quantity=quantity,
                 replace_id=old["dish_id"],
+                change_spice=change_spice,
                 rules=rules.model_dump(),
             )
         else:
@@ -362,8 +453,18 @@ class Genie:
         normalized = text.lower().strip(" .!?")
         self.cart = await self.call("view_cart")
         if self.state.get("version") != self.cart["version"]:
+            if (
+                normalized in YES
+                and self.state.get("preview")
+                and self.cart["group_version"] > self.state.get("version", 0)
+            ):
+                self.state.clear()
+                return (
+                    "ask",
+                    "A guest changed your cart. Please review the updated order before confirming.",
+                )
             self.state.clear()
-        if self.message.more or self.message.dish_id:
+        if self.message.more or self.message.dish_id or self.message.sort:
             if not self.state.get("search") or (
                 self.message.dish_id and self.message.dish_id not in self.state.get("choices", [])
             ):
@@ -375,6 +476,10 @@ class Genie:
                     intent.quantity = self.cart["items"][0]["quantity"]
             if self.message.dish_id:
                 self.state.pop("preview", None)
+                self.state.pop("alternative", None)
+            if self.message.sort:
+                self.message.more = True
+                self.state.pop("alternative", None)
             return await self.find(
                 intent,
                 text,
@@ -410,6 +515,8 @@ class Genie:
         if not self.cart["items"]:
             self.state.clear()
         if re.search(r"\bsimilar\b.*\byesterday\b", normalized):
+            if not self.profile.get("memory", True):
+                return "ask", "Order memory is off. What dish would you like?"
             previous = await run_in_threadpool(yesterday_order, self.user_id)
             if not previous:
                 return (
@@ -461,14 +568,38 @@ class Genie:
             self.order = await self.call(tool, order_id=self.last.id)
             return "order", "Your order is " + self.order["status"].lower().replace("_", " ") + "."
         if intent.action == "usual":
-            if not self.last or self.cart["items"]:
+            if not self.profile.get("memory", True):
+                return "ask", "Order memory is off. What would you like to order?"
+            match = re.search(r"\bfrom\s+(.+)", normalized)
+            restaurant = match[1] if match else ""
+            usual = await run_in_threadpool(memory.usual, self.user_id, restaurant)
+            if restaurant and not usual:
+                return (
+                    "ask",
+                    "I couldn’t match a single restaurant in your order history. Which restaurant did you mean?",
+                )
+            if not usual or self.cart["items"]:
                 return (
                     "ask",
                     "What would you like to order? I need an empty cart and a previous order to repeat it.",
                 )
-            for item in self.last.snapshot["items"]:
+            requested = self.rules(intent)
+            if usual.snapshot["total"] > min(
+                self.cart["budget"], requested.max_total or self.cart["budget"]
+            ) or any(
+                not requested.allows(MenuItem.model_validate(item))
+                for item in usual.snapshot["items"]
+            ):
+                return (
+                    "refuse",
+                    "Your usual conflicts with your current limits. Would you like to try a different dish?",
+                )
+            for item in usual.snapshot["items"]:
                 self.cart = await self.call(
-                    "add_to_cart", dish_id=item["dish_id"], quantity=item["quantity"]
+                    "add_to_cart",
+                    dish_id=item["dish_id"],
+                    quantity=item["quantity"],
+                    rules=self.rules(intent).model_dump(),
                 )
             return await self.preview()
         if intent.action == "cart":

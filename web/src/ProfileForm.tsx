@@ -64,6 +64,7 @@ export function ProfileForm({token, profile, onSave}: {token: string; profile?: 
         <label key={a}><input type="checkbox" checked={values.allergens.includes(a)} onChange={e => setValues({...values,allergens:e.target.checked ? [...values.allergens,a] : values.allergens.filter(item=>item!==a)})} />{a.replace('_',' ')}</label>
       )}</div></fieldset>
     </>}
+    {mode === 'profile' && <label className="memory-toggle"><input type="checkbox" checked={values.memory !== false} onChange={e=>setValues({...values,memory:e.target.checked})}/> Use past orders for personalised suggestions</label>}
     {error && <p className="error" role="alert">{error}</p>}
     <button className="primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'profile' ? 'Save preferences' : mode === 'signup' ? 'Create account' : mode === 'login' ? 'Log in' : 'Continue to Genie'}</button>
   </form>

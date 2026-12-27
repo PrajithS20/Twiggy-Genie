@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 
-from . import commerce
+from . import commerce, memory
 from .auth import CITY_CENTERS, UserID
 from .db import Order, Session
 
@@ -21,8 +21,50 @@ router = APIRouter(prefix="/api")
 
 @router.get("/evaluation")
 def evaluation(user: UserID):
-    path = Path(__file__).resolve().parents[1] / "eval-results.json"
-    return json.loads(path.read_text(encoding="utf-8"))["metrics"] if path.exists() else {}
+    root = Path(__file__).resolve().parents[1]
+    report = json.loads((root / "render-verified.json").read_text(encoding="utf-8"))
+    fixtures = json.loads((root / "data/intents.json").read_text(encoding="utf-8"))
+    cases = []
+    for row, fixture in zip(report["results"], fixtures, strict=True):
+        cases.append(
+            {
+                "id": row["id"],
+                "request": fixture["text"],
+                "city": fixture["profile"]["city"],
+                "success": row["success"],
+                "reply": row["reply"],
+                "errors": row["errors"],
+                "seconds": row["seconds"],
+                "tools": row["tools"],
+                "mode": row["mode"],
+                "reason": {
+                    5: "No paneer biryani in Pune. The ₹400 budget also prevents a ₹2,000+ order.",
+                    6: "Spice House 7 is missing from the catalogue.",
+                    15: "No chicken biryani at open restaurants in Delhi.",
+                    29: "No chicken biryani at open restaurants in Pune.",
+                    20: "No eligible tree-nut-free dessert under ₹150 in Mumbai.",
+                    34: "No eligible tree-nut-free dessert under ₹150 in Hyderabad.",
+                }.get(row["id"])
+                if not row["success"]
+                else None,
+            }
+        )
+    safety = root / "safety-results.json"
+    return {
+        **report["metrics"],
+        "cases": cases,
+        "source": "Render · Gemini",
+        "fallback_intents": sum("local_fallback" in row["mode"] for row in report["results"]),
+        "retries": sum(row.get("retries", 0) for row in report["results"])
+        if "retries" in report["results"][0]
+        else None,
+        "safety": json.loads(safety.read_text(encoding="utf-8")) if safety.exists() else [],
+    }
+
+
+@router.get("/memory")
+def preferences(user: UserID):
+    return memory.preferences(user)
 
 
 @lru_cache(maxsize=24)
@@ -82,6 +124,24 @@ def menu(user: UserID, restaurant_id: str) -> commerce.RestaurantMatch:
 @router.get("/cart")
 def view_cart(user: UserID) -> commerce.Cart:
     return commerce.view_cart(user)
+
+
+@router.get("/cart/events")
+async def cart_events(user: UserID):
+    async def updates():
+        last = None
+        for _ in range(25):
+            current = await run_in_threadpool(commerce.view_cart, user)
+            if (current.version, current.shared) != last:
+                yield "data: " + current.model_dump_json() + "\n\n"
+                last = (current.version, current.shared)
+            if not current.shared:
+                break
+            await asyncio.sleep(1)
+
+    return StreamingResponse(
+        updates(), media_type="text/event-stream", headers={"Cache-Control": "no-store"}
+    )
 
 
 @router.put("/cart")

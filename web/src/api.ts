@@ -1,15 +1,17 @@
 export type Profile = {
   city: string; diet: string; budget: number; address: string; allergens: string[]
-  lat?: number | null; lng?: number | null
+  lat?: number | null; lng?: number | null; memory?: boolean
 }
 export type Dish = { name: string; dish_id: string; price: number; eta_minutes: number; rating: number; veg_type: string; allergens: string[]; spice_level: number }
-export type Item = Dish & { quantity: number; subtotal: number }
-export type Recommendation = Dish & {restaurant: string; checks: string[]}
-export type Cart = { items: Item[]; total: number; budget: number; eta_minutes: number; restaurant_id: string | null; restaurant?: string; version: number; contributors?: string[]; rules?: {veg:boolean; jain:boolean; allergens:string[]; max_eta:number|null} }
+export type Item = Dish & { quantity: number; subtotal: number; jain_friendly:boolean; shares?: {name:string; quantity:number; subtotal:number}[] }
+export type Recommendation = Dish & {restaurant: string; checks: string[]; labels:string[]}
+export type Cart = { items: Item[]; total: number; budget: number; eta_minutes: number; restaurant_id: string | null; restaurant?: string; version: number; contributors?: string[]; shared:boolean; group_version:number; rules?: {veg:boolean; jain:boolean; allergens:string[]; max_eta:number|null; min_spice:number; max_spice:number} }
+export type Memory = {count:number; dishes:[string,number][]; restaurants:[string,number][]; spice:number; spend:number; times:[string,number][]; suggestion:string; occasion:string}
+export type Sort = 'match'|'cheap'|'fast'|'rating'|'mild'
 export type Order = { order_id: string; status: string; cart: Cart; placed_at: number }
 export type Reply = { type: 'done'; status: string; reply: string; cart: Cart; order: Order | null; mode: string; recommendations: Recommendation[]; has_more: boolean; alternative: boolean; limit: number }
-export type Event = Reply | { type: 'tool'; name: string } | {type: 'tool_result'; name: string; ok: boolean} | {type: 'text'; text: string} | {type: 'error'; reply: string}
-export type Selection = {dish_id?: string; order_id?: string; more?: boolean}
+export type Event = Reply | { type: 'tool'; name: string; args: object } | {type: 'tool_result'; name: string; ok: boolean; ms:number; result:object} | {type: 'text'; text: string} | {type: 'error'; reply: string}
+export type Selection = {dish_id?: string; order_id?: string; more?: boolean; sort?:Sort}
 
 export async function api<T>(path: string, token = '', body?: unknown, method = body ? 'POST' : 'GET'): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -22,8 +24,8 @@ export async function api<T>(path: string, token = '', body?: unknown, method = 
   return response.json()
 }
 
-export async function track(token: string, id: string, signal: AbortSignal, update: (order: Order) => void) {
-  const response = await fetch('/api/orders/' + id + '/events', {
+export async function streamUpdates<T>(token: string, path: string, signal: AbortSignal, update: (value:T) => void) {
+  const response = await fetch('/api/' + path + '/events', {
     signal, headers: {Authorization: 'Bearer ' + token}
   })
   if (!response.ok || !response.body) throw new Error('Tracking unavailable')

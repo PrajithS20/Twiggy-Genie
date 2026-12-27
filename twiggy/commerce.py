@@ -26,6 +26,7 @@ STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
 
 
 class Filters(BaseModel):
+    change_spice: bool = False
     query: str = ""
     cuisine: str = ""
     veg: bool = False
@@ -65,12 +66,21 @@ class SearchResults(BaseModel):
     restaurants: list[RestaurantMatch]
 
 
-class Line(MenuItem):
+class Share(BaseModel):
+    name: str
     quantity: int
     subtotal: int
 
 
+class Line(MenuItem):
+    quantity: int
+    subtotal: int
+    shares: list[Share] = Field(default_factory=list)
+
+
 class CartRules(BaseModel):
+    min_spice: int = Field(0, ge=0, le=5)
+    max_spice: int = Field(5, ge=0, le=5)
     max_total: int | None = Field(None, gt=0)
     max_eta: int | None = Field(None, gt=0)
     allergens: list[str] = Field(default_factory=list, max_length=20)
@@ -79,6 +89,8 @@ class CartRules(BaseModel):
 
     def tighten(self, other: "CartRules") -> "CartRules":
         return CartRules(
+            min_spice=max(self.min_spice, other.min_spice),
+            max_spice=min(self.max_spice, other.max_spice),
             max_total=min(filter(None, (self.max_total, other.max_total)), default=None),
             max_eta=min(filter(None, (self.max_eta, other.max_eta)), default=None),
             allergens=sorted(set(self.allergens) | set(other.allergens)),
@@ -86,9 +98,10 @@ class CartRules(BaseModel):
             jain=self.jain or other.jain,
         )
 
-    def allows(self, dish: MenuItem) -> bool:
+    def allows(self, dish: MenuItem, *, spice=True) -> bool:
         return not (
-            set(self.allergens).intersection(dish.allergens)
+            (spice and not self.min_spice <= dish.spice_level <= self.max_spice)
+            or set(self.allergens).intersection(dish.allergens)
             or (self.veg and dish.veg_type != "veg")
             or (self.jain and not dish.jain_friendly)
             or (self.max_eta and dish.eta_minutes > self.max_eta)
@@ -96,6 +109,8 @@ class CartRules(BaseModel):
 
 
 class Cart(BaseModel):
+    shared: bool = False
+    group_version: int = 0
     rules: CartRules = Field(default_factory=CartRules)
     restaurant_id: str | None
     restaurant: str | None = None
@@ -208,7 +223,7 @@ def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
             if not filters.min_spice <= dish.spice_level <= filters.max_spice:
                 continue
             result = item(profile, restaurant, dish)
-            if not rules.allows(result):
+            if not rules.allows(result, spice=not filters.change_spice):
                 continue
             if filters.max_eta_minutes and result.eta_minutes > filters.max_eta_minutes:
                 continue
@@ -245,6 +260,10 @@ def cart(db, user):
                 **item(profile, restaurant, dish).model_dump(),
                 quantity=entry.quantity,
                 subtotal=dish.price * entry.quantity,
+                shares=[
+                    Share(**share, subtotal=share["quantity"] * dish.price)
+                    for share in (entry.shares or [{"name": "Host", "quantity": entry.quantity}])
+                ],
             )
         )
     total = sum(line.subtotal for line in lines)
@@ -256,9 +275,11 @@ def cart(db, user):
         select(GroupInvite).where(
             GroupInvite.host_id == user.id, GroupInvite.expires_at > time.time()
         )
-    )
-    contributors = sorted({name for invite in invites for name in (invite.contributors or [])})
+    ).all()
+    contributors = sorted({s.name for line in lines for s in line.shares if s.name != "Host"})
     return Cart(
+        shared=bool(invites or contributors),
+        group_version=(user.cart_rules or {}).get("group_version", 0),
         contributors=contributors,
         restaurant_id=restaurant_id,
         restaurant=restaurant.name if restaurant_id else None,
@@ -276,6 +297,24 @@ def view_cart(user_id: str) -> Cart:
         return cart(db, db.get(User, user_id))
 
 
+def allocate(entry, quantity, name):
+    """Keep guest allocations on host edits. Reduce host servings first, then newest guests."""
+    previous = entry.quantity if entry else 0
+    shares = {s["name"]: s["quantity"] for s in (entry.shares or [])} if entry else {}
+    if not shares and previous:
+        shares["Host"] = previous
+    if quantity > previous:
+        shares[name] = shares.get(name, 0) + quantity - previous
+    else:
+        remove = previous - quantity
+        for key in ["Host", *reversed([n for n in shares if n != "Host"])]:
+            amount = min(remove, shares.get(key, 0))
+            if amount:
+                shares[key] -= amount
+                remove -= amount
+    return [{"name": key, "quantity": count} for key, count in shares.items() if count]
+
+
 def change_cart(
     user_id: str,
     dish_id: str,
@@ -285,7 +324,9 @@ def change_cart(
     replace_id=None,
     invite_id=None,
     contributor=None,
+    guest_id=None,
     rules: CartRules | None = None,
+    change_spice=False,
 ) -> Cart:
     with write_session() as db:
         user = db.get(User, user_id, with_for_update=True)
@@ -298,8 +339,21 @@ def change_cart(
                 raise HTTPException(404, "This group order has ended")
             if dish.restaurant_id != invite.restaurant_id:
                 raise HTTPException(409, "Choose a dish from the shared restaurant")
-            if contributor:
-                invite.contributors = sorted(set(invite.contributors or []) | {contributor})
+            contributor = contributor or "Guest"
+            if contributor.casefold() == "host":
+                raise HTTPException(409, "Choose a different display name")
+            guest = Profile.model_validate(db.get(User, guest_id).profile)
+            restaurant = db.get(Restaurant, dish.restaurant_id)
+            if restriction(guest, restaurant, dish):
+                raise HTTPException(409, "This dish conflicts with your preferences")
+            spent = sum(
+                s.subtotal
+                for line in cart(db, user).items
+                for s in line.shares
+                if s.name == contributor
+            )
+            if spent + dish.price * quantity > guest.budget:
+                raise HTTPException(409, "Your share exceeds your budget")
         if replace_id and replace_id != dish_id:
             old = db.get(CartItem, (user_id, replace_id))
             if not old:
@@ -311,14 +365,19 @@ def change_cart(
         if not 0 <= quantity <= 100:
             raise HTTPException(422, "Quantity must be between 0 and 100")
         if quantity:
-            db.merge(CartItem(user_id=user_id, dish_id=dish_id, quantity=quantity))
+            shares = allocate(entry, quantity, contributor or "Host")
+            db.merge(CartItem(user_id=user_id, dish_id=dish_id, quantity=quantity, shares=shares))
         elif entry:
             db.delete(entry)
         user.cart_version += 1
         db.flush()
-        if rules:
+        if rules or invite_id:
             current_rules = CartRules.model_validate(user.cart_rules or {})
-            user.cart_rules = current_rules.tighten(rules).model_dump()
+            if change_spice and replace_id and rules:
+                current_rules.min_spice, current_rules.max_spice = 0, 5
+            previous_group = (user.cart_rules or {}).get("group_version", 0)
+            user.cart_rules = current_rules.tighten(rules or CartRules()).model_dump()
+            user.cart_rules["group_version"] = user.cart_version if invite_id else previous_group
         # A failed check rolls back the entire mutation, including a swap.
         current = cart(db, user)
         if not current.items:

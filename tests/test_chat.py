@@ -349,5 +349,7 @@ def test_group_respects_chat_budget(client, profile, monkeypatch):
     menu = client.get(url, headers=guest).json()
     assert all(d["price"] <= 400 - result["cart"]["total"] for d in menu["dishes"])
     body = {"dish_id": result["cart"]["items"][0]["dish_id"], "quantity": 1}
+    before = client.get("/api/cart", headers=host).json()
+    assert before["shared"] and before["total"] == result["cart"]["total"]
     assert client.post(url + "/items", headers=guest, json=body).status_code == 409
-    assert client.get("/api/cart", headers=host).json() == result["cart"]
+    assert client.get("/api/cart", headers=host).json() == before

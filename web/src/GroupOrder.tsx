@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { Users, Copy } from 'lucide-react'
-import { api, type Dish } from './api'
+import { api, type Dish, type Item } from './api'
+import { Breakdown } from './ui'
 
-type Menu = {restaurant: string; total: number; dishes: Dish[]; contributors: string[]}
+type Menu = {restaurant: string; total: number; budget:number; items:Item[]; version:number; dishes: Dish[]; contributors: string[]}
 
 export function GroupOrder({token,code}: {token:string;code:string}) {
   const [menu, setMenu] = useState<Menu>()
@@ -11,14 +12,19 @@ export function GroupOrder({token,code}: {token:string;code:string}) {
   const [name,setName] = useState('')
   async function refresh() {
     try {
-      setMenu(await api<Menu>('groups/' + code, token))
+      const updated = await api<Menu>('groups/' + code, token)
+      setMenu(old=>old && old.version > updated.version ? old : updated)
     } catch (e) {
       setMenu(undefined)
       setMessage((e as Error).message)
     }
   }
 
-  useEffect(() => { void refresh() },[token,code])
+  useEffect(() => {
+    void refresh()
+    const timer = window.setInterval(refresh, 2000)
+    return ()=>window.clearInterval(timer)
+  },[token,code])
 
   async function add(dish: Dish) {
     setBusy(true)
@@ -36,8 +42,9 @@ export function GroupOrder({token,code}: {token:string;code:string}) {
   return <section className="group">
     <h2><Users size={20}/> Join a group order</h2>
     <label>Your name<input value={name} maxLength={40} onChange={event => setName(event.target.value)} placeholder="Name for the host"/></label>
-    {!!menu?.contributors.length && <p>Contributors · {menu.contributors.join(', ')}</p>}
-    {menu && <p>{menu.restaurant} · Group total ₹{menu.total}. The host will review and place the order.</p>}
+    {menu && <><p>{menu.restaurant} · Group total ₹{menu.total} / ₹{menu.budget}. The host will review and place the order.</p>
+      <progress value={menu.total} max={menu.budget} aria-label="Shared budget"/>
+      <Breakdown items={menu.items}/></>}
     {message && <p role="status">{message}</p>}
     {menu && !menu.dishes.length && <p>No more dishes fit the group budget and your preferences.</p>}
     {menu?.dishes.map(dish => <div className="choice" key={dish.dish_id}>
@@ -47,13 +54,14 @@ export function GroupOrder({token,code}: {token:string;code:string}) {
   </section>
 }
 
-export function ShareOrder({token}: {token:string}) {
+export function ShareOrder({token, onInvite}: {token:string; onInvite:()=>void}) {
   const [link,setLink] = useState('')
   const [message,setMessage] = useState('')
   async function invite() {
     try {
       const invite = await api<{code:string}>('groups',token,{})
       setLink(window.location.origin + '/#group=' + invite.code)
+      onInvite()
     } catch (e) {setMessage((e as Error).message)}
   }
 

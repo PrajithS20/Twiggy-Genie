@@ -192,6 +192,7 @@ def evaluate(client, fixture):
         "seconds": latency,
         "cost_usd": cost,
         "mode": sorted(set(modes)),
+        "initial_mode": modes[0],
     }
 
 
@@ -207,6 +208,7 @@ def summarize(rows, require_gemini):
     }
     if require_gemini:
         metrics["gemini_intents"] = sum("gemini-3.1-flash-lite" in row["mode"] for row in rows)
+        metrics["fallback_intents"] = sum(row["initial_mode"] == "local_fallback" for row in rows)
     return metrics
 
 
@@ -220,6 +222,7 @@ def run_case(client, fixture, require_gemini):
             print(f"Retrying intent {fixture['id']} after connection interruption", flush=True)
         else:
             if not require_gemini or "gemini-3.1-flash-lite" in result["mode"] or attempt == 2:
+                result["retries"] = attempt
                 return result
             print(f"Retrying intent {fixture['id']} after provider fallback", flush=True)
         time.sleep(5 * (attempt + 1))

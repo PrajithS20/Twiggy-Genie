@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .auth import Profile, UserID
-from .commerce import MenuItem, cart, change_cart, item, restriction
+from .commerce import Line, MenuItem, cart, change_cart, item, restriction
 from .db import Dish, GroupInvite, Restaurant, Session, User, write_session
 
 router = APIRouter(prefix="/api/groups")
@@ -21,6 +21,9 @@ class Choice(BaseModel):
 
 
 class GroupMenu(BaseModel):
+    version: int
+    budget: int
+    items: list[Line]
     restaurant: str
     dishes: list[MenuItem]
     total: int
@@ -70,11 +73,14 @@ def available(db, code, guest):
         and current.rules.allows(item(host_profile, restaurant, d))
     ]
     return invite, GroupMenu(
+        version=current.version,
+        budget=current.budget,
+        items=current.items,
         restaurant=restaurant.name,
         dishes=eligible,
         total=current.total,
         expires_at=invite.expires_at,
-        contributors=invite.contributors or [],
+        contributors=current.contributors,
     )
 
 
@@ -89,7 +95,8 @@ def contribute(code: str, user: UserID, choice: Choice):
     with Session() as db:
         invite, menu = available(db, code, user)
         selected = next((d for d in menu.dishes if d.dish_id == choice.dish_id), None)
-        if not selected or selected.price * choice.quantity > db.get(User, user).profile["budget"]:
+        name = (choice.name or "").strip() or "Guest"
+        if not selected:
             raise HTTPException(409, "This dish is unavailable for your group or your preferences")
     current = change_cart(
         invite.host_id,
@@ -97,6 +104,7 @@ def contribute(code: str, user: UserID, choice: Choice):
         choice.quantity,
         add=True,
         invite_id=code,
-        contributor=(choice.name or "").strip(),
+        contributor=name,
+        guest_id=user,
     )
     return {"total": current.total}

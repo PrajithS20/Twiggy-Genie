@@ -1,0 +1,131 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from conftest import token
+from test_chat import message
+
+
+@pytest.fixture(autouse=True)
+def local_parser(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+
+@pytest.mark.parametrize(
+    "sort,field,direction",
+    [
+        ("cheap", "price", 1),
+        ("fast", "eta_minutes", 1),
+        ("rating", "rating", -1),
+        ("mild", "spice_level", 1),
+        ("match", "rating", -1),
+    ],
+)
+def test_compare_and_select(client, profile, sort, field, direction):
+    headers = token(client, profile)
+    initial = message(client, headers, "spicy food under 300 in 30 minutes")
+    assert initial["recommendations"][0]["labels"][0] == "Best match"
+    ranked = message(client, headers, "compare", sort=sort)
+    assert ranked["status"] == "options" and ranked["cart"] == initial["cart"]
+    options = ranked["recommendations"]
+    if sort != "match":
+        values = [d[field] * direction for d in options]
+        assert values == sorted(values)
+    assert all(
+        d["price"] <= 300 and d["eta_minutes"] <= 30 and d["spice_level"] >= 4 for d in options
+    )
+    choice = options[-1]["dish_id"]
+    selected = message(client, headers, "choose", dish_id=choice)
+    assert selected["status"] == "preview" and selected["cart"]["items"][0]["dish_id"] == choice
+    assert not client.get("/api/orders", headers=headers).json()
+
+
+def test_spice_and_alternatives(client, profile):
+    headers = token(client, profile)
+    result = message(client, headers, "spicy pizza under 300")
+    assert result["status"] == "refuse" and not result["cart"]["items"]
+    assert result["recommendations"]
+    assert all(
+        d["spice_level"] >= 4 and "peanut" not in d["allergens"] for d in result["recommendations"]
+    )
+    chosen = message(client, headers, "select", dish_id=result["recommendations"][0]["dish_id"])
+    assert chosen["cart"]["rules"]["min_spice"] == 4
+    assert message(client, headers, "make it less spicy")["cart"]["rules"]["max_spice"] <= 2
+    assert not client.get("/api/orders", headers=headers).json()
+
+
+def test_memory_scoped_to_account_and_restaurant(client, profile):
+    headers = token(client, profile)
+    for dish in ("D0001", "D0001", "D0005"):
+        client.put(
+            "/api/cart", headers=headers, json={"dish_id": dish, "quantity": 1}
+        ).raise_for_status()
+        preview = client.post("/api/orders/preview", headers=headers).json()
+        client.post(
+            "/api/orders", headers=headers, json={"confirmation_id": preview["confirmation_id"]}
+        ).raise_for_status()
+    memory = client.get("/api/memory", headers=headers).json()
+    assert memory["count"] == 3 and memory["spend"] == 343 and memory["spice"] == 4
+    assert memory["dishes"][0] == ["Mysore Masala Dosa", 2]
+    assert client.get("/api/memory", headers=token(client, profile)).json() == {"count": 0}
+    assert message(client, headers, "My usual from Unknown Cafe")["status"] == "ask"
+    usual = message(client, headers, "My usual from Chaat Hub 1")
+    assert usual["cart"]["items"][0]["dish_id"] == "D0001"
+    message(client, headers, "clear cart")
+    client.put(
+        "/api/profile", headers=headers, json={**profile, "memory": False}
+    ).raise_for_status()
+    assert client.get("/api/memory", headers=headers).json() == {"count": 0}
+    assert message(client, headers, "My usual")["status"] == "ask"
+
+
+def test_trace_redaction(client, profile):
+    headers = token(client, profile)
+    message(client, headers, "order dosa")
+    response = client.post("/api/chat", headers=headers, json={"text": "yes"})
+    events = [
+        json.loads(line[6:]) for line in response.text.splitlines() if line.startswith("data: ")
+    ]
+    trace = [e for e in events if e["type"] in ("tool", "tool_result")]
+    assert "confirmation_id" not in str(trace) and "order_id" not in str(trace)
+    assert all(e["ms"] >= 0 and e["result"] for e in trace if e["type"] == "tool_result")
+    assert any(
+        e["name"] == "place_order" and e.get("result", {}).get("status") == "PLACED" for e in trace
+    )
+
+
+def test_concurrent_group_shares_and_review(client, profile):
+    host = token(client, {**profile, "budget": 1500})
+    guests = [token(client, profile) for _ in range(2)]
+    client.put(
+        "/api/cart", headers=host, json={"dish_id": "D0001", "quantity": 1}
+    ).raise_for_status()
+    code = client.post("/api/groups", headers=host).json()["code"]
+    url = "/api/groups/" + code
+    preview = message(client, host, "preview order")
+
+    def contribute(i):
+        return client.post(
+            url + "/items",
+            headers=guests[i],
+            json={"dish_id": "D0001", "quantity": 1, "name": f"Friend {i}"},
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert all(r.is_success for r in pool.map(contribute, range(2)))
+    current = client.get("/api/cart", headers=host).json()
+    assert current["group_version"] > preview["cart"]["version"]
+    assert current["total"] == 1029 and len(current["items"][0]["shares"]) == 3
+    assert client.get(url, headers=guests[0]).json()["items"] == current["items"]
+    assert message(client, host, "yes")["status"] == "ask"
+    assert message(client, host, "preview order")["status"] == "preview"
+    assert message(client, host, "yes")["status"] == "placed"
+    assert client.get(url, headers=guests[0]).status_code == 404
+
+
+def test_dashboard_uses_gemini_report(client, profile):
+    report = client.get("/api/evaluation", headers=token(client, profile)).json()
+    assert report["intents"] == len(report["cases"]) == 40
+    assert report["passed"] == sum(row["success"] for row in report["cases"])
+    assert report["gemini_intents"] == 40 and report["source"] == "Render · Gemini"
+    assert client.get("/api/evaluation").status_code == 401

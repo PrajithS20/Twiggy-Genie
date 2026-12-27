@@ -47,6 +47,11 @@ about a minute to wake up after inactivity. Verify the deployed service using
 
 ## Evaluation
 
+Open Account → Evaluation results for the recorded Gemini cases and local
+safety checks. Regenerate the safety results with `uv run python scripts/safety_report.py`.
+The dashboard reads the checked-in reports. The live run command below
+refreshes the Gemini report for the next deployment.
+
 The current evaluator checks the requested dish, restaurant, cuisine, servings,
 spice level and ETA against the supplied catalogue. It independently computes
 the city-centre ETA and checks order history for duplicate or unapproved orders.

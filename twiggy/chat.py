@@ -22,7 +22,7 @@ from . import memory
 from .auth import UserID, bearer, digest
 from .commerce import CartRules, MenuItem
 from .db import Conversation, Order, Session, User
-from .language import Intent, interpret, parse
+from .language import Intent, browsing, interpret, parse
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
@@ -114,7 +114,9 @@ class Genie:
 
     async def call(self, tool, **args):
         safe_args = {
-            k: v for k, v in args.items() if k not in ("confirmation_id", "order_id", "query")
+            k: v
+            for k, v in args.items()
+            if k not in ("confirmation_id", "order_id", "query", "restaurant")
         }
         self.events.put_nowait({"type": "tool", "name": tool, "args": safe_args})
         start = time.perf_counter()
@@ -239,6 +241,8 @@ class Genie:
         if not any(
             (
                 intent.query,
+                intent.restaurant,
+                intent.exclude_foods,
                 intent.cuisine,
                 intent.veg,
                 intent.jain,
@@ -273,6 +277,7 @@ class Genie:
         search = await self.call(
             "search_restaurants",
             query=intent.query,
+            restaurant=intent.restaurant,
             cuisine=intent.cuisine,
             min_spice=rules.min_spice,
             max_spice=rules.max_spice,
@@ -293,33 +298,55 @@ class Genie:
                 or (old and len(items) == 1)
                 or r["restaurant_id"] == self.cart["restaurant_id"]
             )
-            and (not old or self.message.dish_id or old["dish_id"] != d["dish_id"])
+            and (
+                not old
+                or self.message.dish_id
+                or self.state.get("browsing")
+                or old["dish_id"] != d["dish_id"]
+            )
             and d["dish_id"] != similar_to
+            and not any(food in d["name"].casefold() for food in rules.exclude_foods)
             and (not cheaper or d["price"] * quantity < old["subtotal"])
         ]
         if not candidates:
-            label = intent.query or intent.cuisine or "a matching dish"
+            label = intent.query or intent.cuisine or intent.restaurant or "a matching dish"
+            if re.search(r"\d", label):
+                label = label.title()
+            scope = (
+                f"at {self.cart['restaurant']}"
+                if items and not (old and len(items) == 1)
+                else f"in {self.profile['city']}"
+            )
+            if self.message.dish_id:
+                return "refuse", "That option is no longer available. Please search again."
             if alternative:
                 return (
                     "refuse",
                     f"No dishes fit your ₹{limit} limit and preferences. Would you like to change the budget or delivery time?",
                 )
             self.state["alternative"] = intent.model_dump()
-            if (intent.query or intent.cuisine) and not self.message.dish_id:
-                substitute = intent.model_copy(update={"query": "", "cuisine": "", "light": True})
+            if intent.restaurant and intent.query:
+                scope = f"at {intent.restaurant.title()} in {self.profile['city']}"
+            if intent.query or intent.cuisine or intent.restaurant:
+                protein = re.search(r"\b(chicken|mutton|paneer|fish|prawn|egg)\b", intent.query)
+                related = protein[0] if protein and protein[0] != intent.query else ""
+                substitute = intent.model_copy(
+                    update={"query": related, "cuisine": "", "restaurant": "", "light": True}
+                )
                 self.message.more = True
                 self.state["offset"] = -3
                 await self.find(substitute, text, alternative=True)
                 if self.recommendations:
-                    self.state["alternative"] = intent.model_dump()
+                    self.state["alternative"] = substitute.model_dump()
+                    category = f"other {related} dishes" if related else "alternatives"
                     return (
                         "refuse",
-                        f"I couldn’t find {label} in {self.profile['city']} within your limits. These alternatives fit your preferences. Choose one to review it.",
+                        f"I couldn’t find {label} {scope} within your limits. Here are {category} that fit your preferences. Choose one to review it.",
                     )
                 self.state.pop("alternative", None)
                 return (
                     "refuse",
-                    f"I couldn’t find {label} or alternatives within your limits. Would you like to change the budget or delivery time?",
+                    f"I couldn’t find {label} {scope} within your limits. Would you like to try another dish?",
                 )
             return (
                 "refuse",
@@ -407,6 +434,14 @@ class Genie:
             )
         self.state["recommendations"] = self.recommendations
         if self.message.more or self.message.sort:
+            if self.state.get("browsing"):
+                label = intent.query or intent.cuisine or intent.restaurant or "food"
+                if old:
+                    return (
+                        "options",
+                        f"Here are matching {label} options. Choose one to replace {old['name']} in your cart.",
+                    )
+                return "options", f"Here are matching {label} options. Choose one to review it."
             return "options", "Here are more matching dishes. Choose one to update your cart."
         choice = self.message.dish_id
         if choice and not any(d["dish_id"] == choice for _, d in options):
@@ -491,8 +526,6 @@ class Genie:
             "alternatives",
         }:
             intent = Intent.model_validate(self.state.pop("alternative"))
-            intent.query = ""
-            intent.cuisine = ""
             intent.light = True
             self.message.more = True
             self.state["offset"] = -3
@@ -551,6 +584,34 @@ class Genie:
                 intent.max_spice = previous.get("max_spice", 5)
             return await self.find(intent, text, cheaper=True)
         intent, self.mode, *self.tokens = await interpret(text)
+        if (
+            browsing(text)
+            and not self.message.order_id
+            and intent.action in ("find", "ask", "cart")
+        ):
+            intent.action = "find"
+            if not (
+                intent.query
+                or intent.cuisine
+                or intent.restaurant
+                or intent.veg
+                or intent.jain
+                or intent.max_total
+                or intent.max_eta
+                or intent.min_spice
+                or intent.max_spice < 5
+                or intent.exclude_foods
+                or intent.allergens
+            ):
+                return "ask", "Which dish or cuisine would you like to check?"
+            self.state["browsing"] = True
+            self.message.more = True
+            self.state["offset"] = -3
+            if len(self.cart["items"]) == 1:
+                intent.action = "swap"
+                intent.quantity = intent.quantity or self.cart["items"][0]["quantity"]
+            return await self.find(intent, text)
+        self.state.pop("browsing", None)
         if self.message.order_id:
             self.order = await self.call("track_order", order_id=self.message.order_id)
             if self.cart["items"]:
@@ -616,6 +677,30 @@ class Genie:
             return await self.edit(intent)
         if intent.action == "ask":
             return "ask", "What kind of food would you like?"
+        if (
+            self.cart["items"]
+            and intent.action == "find"
+            and not re.search(
+                r"\b(?:add|also|another|plus|more|along with|as well|extra|too)\b", normalized
+            )
+        ):
+            if not (
+                intent.query
+                or intent.cuisine
+                or intent.restaurant
+                or intent.veg
+                or intent.jain
+                or intent.max_total
+                or intent.max_eta
+                or intent.min_spice
+                or intent.max_spice < 5
+                or intent.light
+                or intent.exclude_foods
+            ):
+                return "ask", "What would you like to change in your cart?"
+            if len(self.cart["items"]) > 1:
+                return "ask", "Would you like to add this or replace a dish in your cart?"
+            intent.action = "swap"
         return await self.find(intent, text)
 
 

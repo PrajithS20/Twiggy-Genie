@@ -67,20 +67,20 @@ export function Breakdown({items}: {items:Item[]}) {
   </div>)}</div>
 }
 
-export function Recommendations({items, cart, disabled, choose, sort}: {
-  items:Recommendation[]; cart:Cart; disabled:boolean; choose:(dish:Recommendation)=>void; sort:(value:Sort)=>void
+export function Recommendations({items, cart, disabled, choose, sort, historical}: {
+  items:Recommendation[]; cart:Cart; disabled:boolean; choose:(dish:Recommendation)=>void; sort:(value:Sort)=>void; historical:boolean
 }) {
   return <><div className="cards">{items.map((dish,index) => {
     const selected = cart.items.some(item => item.dish_id === dish.dish_id)
     return <motion.article key={dish.dish_id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}}
       transition={{delay:index*.05,duration:.2}} className={selected ? 'dish selected' : 'dish'}>
-      <div className="photo"><FoodPhoto name={dish.name}/>{selected && <span><Check size={16}/>In cart</span>}</div>
+      <div className="photo"><FoodPhoto name={dish.name}/>{selected && <span><Check size={16}/>{historical ? 'Selected then' : 'In cart'}</span>}</div>
       <div className="dish-content">
         {!!dish.labels?.length && <div className="match-label">{dish.labels.join(' · ')}</div>}
         <h3><i className={dish.veg_type} aria-label={dish.veg_type}/>{dish.name}</h3>
         <small>{dish.restaurant} · {dish.eta_minutes} min · ★ {dish.rating} · Spice {dish.spice_level}/5</small>
         <div className="price"><b>₹{dish.price}</b>
-          <button aria-label={selected ? 'In cart' : 'Select '+dish.name} disabled={selected || disabled} onClick={()=>choose(dish)}>{selected ? <Check/> : '+'}</button>
+          <button aria-label={selected ? (historical ? 'Selected then' : 'In cart') : 'Select '+dish.name} disabled={selected || disabled} onClick={()=>choose(dish)}>{selected ? <Check/> : '+'}</button>
         </div>
         <details><summary>Why this dish?</summary><ul>{dish.checks.map(check => <li key={check}>{check}</li>)}</ul></details>
       </div>

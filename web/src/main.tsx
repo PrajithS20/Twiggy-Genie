@@ -254,7 +254,7 @@ function GenieApp() {
               <div className="response"><Trace tools={turn.tools} status={turn.status}/>
                 <div className="reply">{turn.answer || (busy && i === turns.length-1 ? 'Checking…' : '')}</div>
               </div>
-              {turn.result?.recommendations.length ? <Recommendations items={turn.result.recommendations} cart={cart} disabled={busy || i !== turns.length-1 || turn.result.cart.version !== cart.version} choose={dish=>send('Select '+dish.name,{dish_id:dish.dish_id})} sort={sort=>send('Compare by '+({match:'best match',cheap:'price',fast:'delivery time',rating:'rating',mild:'mildness'}[sort]),{sort})}/> : null}
+              {turn.result?.recommendations.length ? <Recommendations items={turn.result.recommendations} cart={i === turns.length-1 ? cart : turn.result.cart} historical={i !== turns.length-1} disabled={busy || i !== turns.length-1 || turn.result.cart.version !== cart.version} choose={dish=>send('Select '+dish.name,{dish_id:dish.dish_id})} sort={sort=>send('Compare by '+({match:'best match',cheap:'price',fast:'delivery time',rating:'rating',mild:'mildness'}[sort]),{sort})}/> : null}
               {i === turns.length-1 && !busy && <div className="suggestions">
                 {turn.result?.alternative && !turn.result.recommendations.length && <button className="pill" onClick={()=>send('Show alternatives')}>Show alternatives</button>}
                 {turn.result?.recommendations.length && cart.items.length ? <button className="pill" onClick={()=>send('Make it milder')}><Settings2 size={18}/>Make it milder</button> : null}

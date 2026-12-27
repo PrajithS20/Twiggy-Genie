@@ -1,6 +1,7 @@
 """Interpret food requests. Only the checkout code can authorize an order."""
 
 import asyncio
+import json
 import logging
 import os
 import re
@@ -10,9 +11,65 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from .auth import ALLERGENS
+from .db import DATA
 
 MODEL = "gemini-3.1-flash-lite"
 logger = logging.getLogger(__name__)
+MENU_NAMES = {
+    dish["name"].casefold()
+    for dish in json.loads((DATA / "dishes.json").read_text(encoding="utf-8"))
+}
+MENU_NAMES.update(name.split(" (")[0] for name in tuple(MENU_NAMES))
+MENU_NAMES.update(
+    ("chicken biryani", "chicken roll", "chicken bowl", "fried rice", "hakka noodles")
+)
+DISH_NAMES = re.compile(
+    r"\b(?:"
+    + "|".join(re.escape(n) for n in sorted(MENU_NAMES, key=len, reverse=True))
+    + r")(?!\w)"
+)
+FOODS = re.compile(
+    r"\b(?:biryani|dosa|upma|thali|paratha|paneer|idli|chicken|prawn|fish|roll|vada|egg|"
+    r"mutton|rice|noodles|brownie|salad|manchurian|khichdi|chaat|crab|custard|"
+    r"pizza|burger|sushi|ramen|pasta|lasagna|sandwich|tacos?|burritos?|shawarma|momos?|"
+    r"hot dogs?|steak|falafel|waffles?|pancakes?)\b"
+)
+
+
+def dish_query(words):
+    """Keep the complete dish name, including a number used as part of a name."""
+    specific = re.search(
+        r"\b(?:chicken|paneer|gobi|mutton|fish|egg|prawn|veg)[ -](?:\d{1,3}|curry|fry|burger|tikka|"
+        r"sandwich|pizza|kebab|kabab|noodles|fried rice|masala|gravy|soup|wrap|momos?)\b",
+        words,
+    )
+    if specific:
+        return specific[0].replace("-", " ")
+    exact = DISH_NAMES.search(words)
+    if exact:
+        return exact[0]
+    match = FOODS.search(words)
+    return match[0] if match else ""
+
+
+def browsing(text):
+    words = text.casefold().strip(" .!?")
+    if re.search(
+        r"\b(?:add|order|buy|place|put|get me|bring|replace|swap|remove|cancel|track|make it|instead|changed my mind)\b",
+        words,
+    ):
+        return False
+    return bool(
+        re.search(
+            r"\b(?:is there|are there|do you have|have you got|can i see|show me|what .*available|available|availability|in stock|on the menu|kya hai|milta hai)\b",
+            words,
+        )
+        or re.match(r"^(?:any|which|what|show|list|find|browse|look for|search for)\b", words)
+        or text.strip().endswith("?")
+        or words in ("biryani", "chicken", "mutton", "paneer", "dosa", "dessert", "desserts")
+    )
+
+
 NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "do": 2, "teen": 3, "ek": 1}
 CUISINES = (
     "south indian",
@@ -35,6 +92,8 @@ ALLERGY_WORDS = {
 
 
 class Intent(BaseModel):
+    restaurant: str = Field("", max_length=100)
+    exclude_foods: list[str] = Field(default_factory=list)
     action: Literal[
         "find", "edit", "swap", "remove", "cart", "preview", "track", "cancel", "usual", "ask"
     ] = "find"
@@ -71,6 +130,8 @@ def parse(text: str) -> Intent:
         words,
     )
     words = re.sub(r"\b(biryani|biriyani|briyani)\b", "biryani", words)
+    words = re.sub(r"\bchicken\s+sixty[ -]five\b", "chicken 65", words)
+    words = re.sub(r"\b(pizza|burger|sandwich)(?:s|es)\b", r"\1", words)
     words = re.sub(r"\b(teekha|tikha|masaledar)\b", "spicy", words)
     words = re.sub(r"\b(sasta|sasti)\b", "cheap", words)
     result = Intent()
@@ -156,37 +217,15 @@ def parse(text: str) -> Intent:
         words = re.split(r"\b(?:remove|delete)\b", words)[-1].strip()
     if result.action == "swap":
         words = re.split(r"\b(?:for|with|to|instead of)\b", words)[-1]
-    restaurant = re.search(r"\bfrom\s+([a-z ]+?\s+\d+)\b", words)
-    named_dish = re.search(
-        r"\b(?:mysore masala dosa|hyderabadi chicken biryani|veg dum biryani)\b", words
-    )
+    restaurant = re.search(r"\b(?:from|at)\s+([a-z ]+?\s+\d+)\b", words)
     if restaurant:
-        result.query = restaurant[1]
-    elif named_dish:
-        result.query = named_dish[0]
-    else:
-        dish = re.search(
-            r"\b(?:[a-z]+ )?(?:biryani|dosa|upma|thali|paratha|fried rice|pav bhaji|pani puri|chole bhature|gulab jamun|kathi roll|butter chicken|paneer butter masala|prawn curry|vada pav|idli sambar|medu vada|kadai paneer|chilli paneer|chicken bowl|khichdi|noodles|brownie|salad|manchurian|dal makhani|chaat|rice|paneer|idli|chicken|prawn|fish|roll|vada|egg)\b",
-            words,
-        )
-        if dish:
-            result.query = re.sub(
-                r"^(?:a|an|the|my|two|one|three|do|ek|order|some|spicy|add|want|get|more|veg|jain|me|for|with|remove|of|no|without|like|please|something|have|need|eat|in|to|and|less|fried|free|milk|soy|allergic|avoid|bina) ",
-                "",
-                dish[0],
-            )
-    result.query = re.sub(
-        r"^(?:vegetarian|nonveg|non-veg|mild|hot|light|tasty|cheap|fresh|crispy|plain|delicious|healthy) ",
-        "",
-        result.query,
+        result.restaurant = restaurant[1]
+        words = words[: restaurant.start()] + words[restaurant.end() :]
+    exclusions = (
+        r"\b(?:no|without|avoid|except|allergic to)\s+(chicken|egg|fish|prawns?|paneer|mutton)\b"
     )
-    # Retain explicit unavailable dishes even when a generic filter also matches.
-    unavailable = re.search(
-        r"\b(pizzas?|burgers?|sushi|ramen|pasta|lasagna|sandwich(?:es)?|tacos?|burritos?|shawarma|momos?|hot dogs?|steak|falafel|waffles?|pancakes?)\b",
-        words,
-    )
-    if unavailable and not re.search(r"\b(?:no|without|avoid|except)\s+" + unavailable[0], words):
-        result.query = unavailable[0]
+    result.exclude_foods = [name.removesuffix("s") for name in re.findall(exclusions, words)]
+    result.query = dish_query(re.sub(exclusions, "", words))
     if result.query in {"egg", "prawn", "fish"} and any(
         x in result.allergens for x in ("egg", "shellfish")
     ):
@@ -206,6 +245,8 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
     if not key:
         return local, "local", 0, 0
     fields = Intent.model_json_schema()["properties"]
+    fields.pop("restaurant")
+    fields.pop("exclude_foods")
     for field in fields.values():
         field.pop("title", None)
         field.pop("default", None)
@@ -297,8 +338,12 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
     model.min_spice = max(local.min_spice, model.min_spice)
     model.max_spice = min(local.max_spice, model.max_spice)
     model.quantity = local.quantity or model.quantity
-    if local.query:
+    model.restaurant = local.restaurant
+    model.exclude_foods = local.exclude_foods
+    if local.query or local.restaurant:
         model.query = local.query
+        if not local.cuisine:
+            model.cuisine = ""
     elif re.fullmatch(
         r"(?:(?:quick|crispy|light|healthy|vegetarian|jain|spicy|tasty|cheap|sweet|south indian) )*(?:breakfast|lunch|dinner|food|meal|snack|desserts?|something|anything|dish|option)",
         model.query.strip(),
@@ -307,7 +352,7 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
         model.query = ""
     if local.cuisine:
         model.cuisine = local.cuisine
-    else:
+    elif not local.query and not local.restaurant:
         # A model may combine a cuisine and a diet, e.g. "Biryani,Non-veg".
         # Search accepts one catalogue cuisine. Diet is enforced separately.
         categories = {part.strip().casefold() for part in model.cuisine.split(",")}
@@ -322,6 +367,8 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
         or local.max_eta
         or local.min_spice
     ):
+        model.action = "find"
+    if local.action == "find" and (local.query or local.restaurant):
         model.action = "find"
     if local.action != "find":
         model.action = local.action

@@ -29,7 +29,7 @@ export function Evaluation({token}:{token:string}) {
       <div><b>US${report.total_model_cost_usd}</b>Estimated model cost</div>
       <div><b>{report.gemini_intents}/{report.intents}</b>Gemini requests</div>
     </div>
-    <p>{report.fallback_intents} fallbacks in saved cases{report.retries != null && ' · '+report.retries+' retries'}</p>
+    <p>{report.fallback_intents} fallbacks in saved cases{report.retries != null && ' · '+report.retries+(report.retries === 1 ? ' retry' : ' retries')}</p>
     <details><summary>Safety tests · {report.safety.filter(s=>s.passed).length}/{report.safety.length} passed locally</summary>
       {report.safety.map(s=><p key={s.name}>{s.passed ? 'Passed' : 'Failed'} · {s.name}</p>)}
     </details>

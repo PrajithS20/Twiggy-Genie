@@ -26,6 +26,7 @@ STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
 
 
 class Filters(BaseModel):
+    restaurant: str = ""
     change_spice: bool = False
     query: str = ""
     cuisine: str = ""
@@ -79,6 +80,9 @@ class Line(MenuItem):
 
 
 class CartRules(BaseModel):
+    exclude_foods: list[Literal["chicken", "egg", "fish", "prawn", "paneer", "mutton"]] = Field(
+        default_factory=list
+    )
     min_spice: int = Field(0, ge=0, le=5)
     max_spice: int = Field(5, ge=0, le=5)
     max_total: int | None = Field(None, gt=0)
@@ -89,6 +93,7 @@ class CartRules(BaseModel):
 
     def tighten(self, other: "CartRules") -> "CartRules":
         return CartRules(
+            exclude_foods=sorted(set(self.exclude_foods) | set(other.exclude_foods)),
             min_spice=max(self.min_spice, other.min_spice),
             max_spice=min(self.max_spice, other.max_spice),
             max_total=min(filter(None, (self.max_total, other.max_total)), default=None),
@@ -100,7 +105,8 @@ class CartRules(BaseModel):
 
     def allows(self, dish: MenuItem, *, spice=True) -> bool:
         return not (
-            (spice and not self.min_spice <= dish.spice_level <= self.max_spice)
+            any(food in dish.name.casefold() for food in self.exclude_foods)
+            or (spice and not self.min_spice <= dish.spice_level <= self.max_spice)
             or set(self.allergens).intersection(dish.allergens)
             or (self.veg and dish.veg_type != "veg")
             or (self.jain and not dish.jain_friendly)
@@ -194,6 +200,8 @@ def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
         ):
             if filters.cuisine.casefold() not in restaurant.cuisine.casefold():
                 continue
+            if filters.restaurant.casefold() not in restaurant.name.casefold():
+                continue
             if restaurant.id not in matches:
                 matches[restaurant.id] = RestaurantMatch(
                     restaurant_id=restaurant.id,
@@ -212,7 +220,12 @@ def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
                 continue
             if set(filters.exclude_allergens).intersection(dish.allergens):
                 continue
-            if filters.query.casefold() not in f"{restaurant.name} {dish.name}".casefold():
+            if (
+                filters.query.casefold()
+                not in (
+                    dish.name if filters.restaurant else f"{restaurant.name} {dish.name}"
+                ).casefold()
+            ):
                 continue
             if dish.price > min(
                 profile.budget,

@@ -59,6 +59,7 @@ async def execute(operation, *args, **kwargs):
 @mcp.tool()
 async def search_restaurants(
     query: str = "",
+    restaurant: str = "",
     cuisine: str = "",
     veg: bool = False,
     max_price: int | None = None,
@@ -76,6 +77,7 @@ async def search_restaurants(
     """
     filters = commerce.Filters(
         query=query,
+        restaurant=restaurant,
         cuisine=cuisine,
         veg=veg,
         max_price=max_price,
@@ -117,7 +119,12 @@ async def update_cart(
 ) -> commerce.Cart:
     """Set the exact quantity, zero to remove. Pass replace_id to swap. Rules can only tighten."""
     return await execute(
-        commerce.change_cart, dish_id, quantity, replace_id=replace_id, rules=rules, change_spice=change_spice
+        commerce.change_cart,
+        dish_id,
+        quantity,
+        replace_id=replace_id,
+        rules=rules,
+        change_spice=change_spice,
     )
 
 

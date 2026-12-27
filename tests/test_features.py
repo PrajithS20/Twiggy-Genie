@@ -129,3 +129,80 @@ def test_dashboard_uses_gemini_report(client, profile):
     assert report["passed"] == sum(row["success"] for row in report["cases"])
     assert report["gemini_intents"] == 40 and report["source"] == "Render · Gemini"
     assert client.get("/api/evaluation").status_code == 401
+
+
+def test_chennai_availability_sequence(client, profile):
+    headers = token(
+        client,
+        {**profile, "city": "Chennai", "diet": "nonveg", "budget": 2000, "allergens": ["tree_nut"]},
+    )
+    first = message(client, headers, "Is there any chicken 65")
+    assert "Chicken 65" in first["reply"] and "other chicken dishes" in first["reply"]
+    assert first["recommendations"] and not first["cart"]["items"]
+    assert all(
+        "chicken" in d["name"].lower() and "tree_nut" not in d["allergens"]
+        for d in first["recommendations"]
+    )
+    menu = message(client, headers, "Biryani")
+    assert menu["status"] == "options" and not menu["cart"]["items"]
+    mutton = next(d for d in menu["recommendations"] if "Mutton" in d["name"])
+    selection = message(client, headers, "Select " + mutton["name"], dish_id=mutton["dish_id"])
+    assert selection["status"] == "preview"
+    available = message(client, headers, "You need chicken available")
+    assert available["status"] == "options" and available["cart"] == selection["cart"]
+    assert all("chicken" in d["name"].lower() for d in available["recommendations"])
+    assert message(client, headers, "yes")["status"] == "ask"
+    assert not client.get("/api/orders", headers=headers).json()
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        ("Do you have chicken biryani?", "chicken biryani"),
+        ("Is there any chicken?", "chicken"),
+        ("Show me grilled chicken bowl", "grilled chicken bowl"),
+        ("Do you have chicken curry?", "chicken curry"),
+        ("Chicken 65 available?", "chicken 65"),
+        ("Any paneer 65?", "paneer 65"),
+        ("Do you have chicken burgers?", "chicken burger"),
+        ("Is there any chicken sixty five?", "chicken 65"),
+    ],
+)
+def test_availability_keeps_specific_name(client, profile, question, expected):
+    headers = token(client, {**profile, "city": "Chennai", "diet": "nonveg", "budget": 2000})
+    answer = message(client, headers, question)
+    assert expected in answer["reply"].lower()
+    assert not answer["cart"]["items"]
+    if answer["status"] == "options":
+        assert all(expected in d["name"].lower() for d in answer["recommendations"])
+    else:
+        assert answer["status"] == "refuse"
+
+
+def test_explicit_add_and_replacement(client, profile):
+    headers = token(client, {**profile, "city": "Chennai", "diet": "nonveg", "budget": 2000})
+    first = message(client, headers, "order mutton biryani")
+    assert first["status"] == "preview"
+    replacement = message(client, headers, "I want chicken biryani")
+    assert len(replacement["cart"]["items"]) == 1
+    assert "Chicken Biryani" in replacement["cart"]["items"][0]["name"]
+    added = message(client, headers, "add mutton biryani too")
+    assert len(added["cart"]["items"]) == 2
+    assert not client.get("/api/orders", headers=headers).json()
+
+
+def test_dish_at_named_restaurant_and_exclusions(client, profile):
+    headers = token(client, {**profile, "city": "Chennai", "diet": "nonveg", "budget": 2000})
+    result = message(client, headers, "Do you have chicken biryani at Desi House 12?")
+    assert result["status"] == "options"
+    assert all(
+        d["restaurant"] == "Desi House 12" and "Chicken Biryani" in d["name"]
+        for d in result["recommendations"]
+    )
+    result = message(client, headers, "Show me biryani without chicken")
+    assert result["recommendations"]
+    assert all("Chicken" not in d["name"] for d in result["recommendations"])
+    selected = message(client, headers, "select", dish_id=result["recommendations"][0]["dish_id"])
+    assert selected["cart"]["rules"]["exclude_foods"] == ["chicken"]
+    assert message(client, headers, "order chicken biryani")["status"] == "refuse"
+    assert client.get("/api/cart", headers=headers).json() == selected["cart"]

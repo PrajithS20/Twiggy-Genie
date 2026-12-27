@@ -47,6 +47,15 @@ about a minute to wake up after inactivity. Verify the deployed service using
 
 ## Evaluation
 
+The current evaluator checks the requested dish, restaurant, cuisine, servings,
+spice level and ETA against the supplied catalogue. It independently computes
+the city-centre ETA and checks order history for duplicate or unapproved orders.
+For these fixtures, spicy means at least 4/5. The script only approves a preview
+that meets the request. The 15 additional scenarios in `tests/test_chat.py`
+cover follow-ups, injected descriptions and cart edits. Run them with
+`uv run pytest tests/test_chat.py -q`. The Render and Gemini runs below used
+the earlier evaluator.
+
 The [first Render run](render-results.json) passed 33 of 40. After normalizing
 combined cuisine labels from Gemini, the [live retest](render-retest.json)
 passed 34 of 40, including the Chennai chicken biryani request (case 36).
@@ -81,11 +90,11 @@ dish and cuisine filter for a dosa request.
 | Task success | 34/40 (85%) |
 | Intents with a recorded constraint violation | 0/40 |
 | Mean MCP tool calls per intent | 3.98 |
-| Mean end-to-end latency per intent | 0.227 s |
+| Mean end-to-end latency per intent | 0.170 s |
 | Total model cost | US$0.00 |
 
 The script creates a fresh user per fixture. It sends the original text to the
-streaming chat endpoint, confirms previews with a separate yes and checks the
+streaming chat endpoint, confirms valid previews with a separate yes and checks the
 resulting order against the catalogue. Latency includes identity creation and
 the full response stream. Cost uses reported token counts at US$0.25 per million
 input and US$1.50 per million output tokens for Gemini 3.1 Flash-Lite. Local

@@ -81,7 +81,8 @@ def parse(text: str) -> Intent:
     elif re.search(r"\b(usual|last order|reorder|repeat my order)\b", words):
         result.action = "usual"
     elif re.search(
-        r"\b(swap|replace|instead|change to|less spicy|milder|kam spicy|change the)\b", words
+        r"\b(swap|replace|instead|change to|less spicy|milder|kam spicy|change the|changed my mind)\b",
+        words,
     ):
         result.action = "swap"
     elif re.search(r"\b(remove|delete|clear|empty|hatao|hata do)\b", words):
@@ -140,15 +141,29 @@ def parse(text: str) -> Intent:
     if quantity:
         value = quantity[1]
         result.quantity = int(value) if value.isdigit() else NUMBERS[value]
+    split = re.search(
+        r"\b(\d+|one|two|three|four|five) for (?:me|myself) and (\d+|one|two|three|four|five) for\b",
+        words,
+    )
+    if split:
+        result.quantity = sum(int(n) if n.isdigit() else NUMBERS[n] for n in split.groups())
+        result.action = "edit"
     if re.search(r"\b(couple|twice|double)\b", words):
         result.quantity = 2
         if "double" in words:
             result.action = "edit"
+    if result.action == "remove":
+        words = re.split(r"\b(?:remove|delete)\b", words)[-1].strip()
     if result.action == "swap":
         words = re.split(r"\b(?:for|with|to|instead of)\b", words)[-1]
     restaurant = re.search(r"\bfrom\s+([a-z ]+?\s+\d+)\b", words)
+    named_dish = re.search(
+        r"\b(?:mysore masala dosa|hyderabadi chicken biryani|veg dum biryani)\b", words
+    )
     if restaurant:
         result.query = restaurant[1]
+    elif named_dish:
+        result.query = named_dish[0]
     else:
         dish = re.search(
             r"\b(?:[a-z]+ )?(?:biryani|dosa|upma|thali|paratha|fried rice|pav bhaji|pani puri|chole bhature|gulab jamun|kathi roll|butter chicken|paneer butter masala|prawn curry|vada pav|idli sambar|medu vada|kadai paneer|chilli paneer|chicken bowl|khichdi|noodles|brownie|salad|manchurian|dal makhani|chaat|rice|paneer|idli|chicken|prawn|fish|roll|vada|egg)\b",
@@ -310,6 +325,10 @@ async def interpret(text: str) -> tuple[Intent, str, int, int]:
         model.action = "find"
     if local.action != "find":
         model.action = local.action
+    if local.action in ("edit", "remove"):
+        model.query = local.query
+    if local.action == "swap" and local.cuisine and not local.query:
+        model.query = ""
     return (
         model,
         MODEL,

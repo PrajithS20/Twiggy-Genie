@@ -182,8 +182,8 @@ function GenieApp() {
   const changed = awaiting && last?.result?.cart.version !== cart?.version
   const prompts = ['Spicy food under ₹300', weather || mealSuggestion(), 'Something sweet under ₹150']
   const profileButton = () => setPanel('Preferences')
-  const diet = profile?.diet === 'veg' ? 'Vegetarian' : profile?.diet === 'jain' ? 'Jain' : profile?.diet === 'nonveg' ? 'Non-vegetarian' : 'Eggetarian'
-  const allergies = profile?.allergens.map(a => a === 'peanut' ? 'peanuts' : a.replace('_',' ')).join(', ')
+  const diet = profile?.diet === 'jain' || cart?.rules?.jain ? 'Jain' : profile?.diet === 'veg' || cart?.rules?.veg ? 'Vegetarian' : profile?.diet === 'nonveg' ? 'Non-vegetarian' : 'Eggetarian'
+  const allergies = [...new Set([...(profile?.allergens ?? []), ...(cart?.rules?.allergens ?? [])])].map(a => a === 'peanut' ? 'peanuts' : a.replace('_',' ')).join(', ')
   const approval = changed || !awaiting ? 'Review order' : last?.status === 'reconfirm' ? 'Confirm again' : 'Confirm order'
   return <main>
     <header>
@@ -206,7 +206,7 @@ function GenieApp() {
           <div className="preferences">
             <button className="pill" onClick={profileButton}><Leaf/>{diet}</button>
             {allergies && <button className="pill" onClick={profileButton}><ShieldCheck/>No {allergies}</button>}
-            <button className="pill" onClick={profileButton}><span className="orange">₹</span>{profile.budget} budget</button>
+            <button className="pill" onClick={profileButton}><span className="orange">₹</span>{cart.budget} budget</button>
             <button className="pill" aria-label="Edit preferences" onClick={profileButton}><Settings2/></button>
           </div>
           <div className="history" ref={history} role="log">
@@ -255,7 +255,7 @@ function GenieApp() {
                 </div><strong>₹{item.subtotal}</strong>
               </div>)}
               {!!cart.contributors?.length && <p>With {cart.contributors.join(', ')}</p>}
-              <div className="fact"><Clock/>Delivery estimate <b>{cart.eta_minutes} min</b></div>
+              <div className="fact"><Clock/>Delivery estimate <b>{cart.eta_minutes} min{cart.rules?.max_eta ? ` / ${cart.rules.max_eta} min` : ''}</b></div>
               <div className="fact"><Leaf/>{diet}<Check/></div>
               {allergies && <div className="fact"><ShieldCheck/>No {allergies} listed<Check/></div>}
             </>}

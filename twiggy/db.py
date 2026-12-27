@@ -64,6 +64,7 @@ class User(Base):
     password_hash: Mapped[str | None]
     profile: Mapped[dict] = mapped_column(JSON)
     cart_version: Mapped[int] = mapped_column(default=0)
+    cart_rules: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class AccessToken(Base):

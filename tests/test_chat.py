@@ -1,6 +1,7 @@
 import json
 
 import httpx
+import pytest
 from conftest import token
 
 
@@ -183,8 +184,170 @@ def test_hinglish_and_cart_changes_cannot_bypass_budget(client, profile, monkeyp
     result = message(client, headers, "spicy dosa under 400")
     item = result["cart"]["items"][0]
     quantity = 400 // item["price"] + 1
-    client.put(
-        "/api/cart", headers=headers, json={"dish_id": item["dish_id"], "quantity": quantity}
-    ).raise_for_status()
-    assert message(client, headers, "preview order")["status"] == "refuse"
-    assert message(client, headers, "yes")["status"] == "ask"
+    assert (
+        client.put(
+            "/api/cart", headers=headers, json={"dish_id": item["dish_id"], "quantity": quantity}
+        ).status_code
+        == 409
+    )
+    assert client.get("/api/cart", headers=headers).json() == result["cart"]
+    assert message(client, headers, "preview order")["status"] == "preview"
+    assert message(client, headers, "yes")["status"] == "placed"
+    assert client.get("/api/cart", headers=headers).json()["budget"] == 1000
+
+
+@pytest.mark.parametrize(
+    "question", ["Which of these three is the cheapest?", "Why did you recommend this?"]
+)
+def test_explain_without_mutating_cart(client, profile, monkeypatch, question):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = token(client, profile)
+    first = message(client, headers, "spicy food under 300 in 30 minutes")
+    answer = message(client, headers, question)
+    assert answer["status"] == "info" and answer["cart"] == first["cart"]
+    if "cheapest" in question:
+        cheapest = min(first["recommendations"], key=lambda d: d["price"])
+        assert cheapest["name"] in answer["reply"]
+        assert str(cheapest["price"]) in answer["reply"]
+    else:
+        assert "Spice level" in answer["reply"] and "peanut" in answer["reply"]
+    assert message(client, headers, "yes")["status"] == "placed"
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "Actually, make that one for me and two for my friends.",
+        "Make it 1 for me and 2 for my friends",
+    ],
+)
+def test_split_quantity(client, profile, monkeypatch, request_text):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = token(client, {**profile, "budget": 1500})
+    first = message(client, headers, "order dosa")
+    answer = message(client, headers, request_text)
+    assert answer["status"] == "preview"
+    assert answer["cart"]["total"] == 3 * first["cart"]["total"]
+    assert client.get("/api/orders", headers=headers).json() == []
+
+
+def test_cheaper_and_cuisine_switch(client, profile, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = token(client, {**profile, "budget": 900})
+    first = message(client, headers, "order dosa under 400")
+    cheaper = message(client, headers, "Can you make the entire order cheaper?")
+    assert cheaper["status"] == "preview"
+    assert cheaper["cart"]["total"] < first["cart"]["total"]
+    chinese = message(client, headers, "I changed my mind, show Chinese instead")
+    assert chinese["status"] == "preview" and chinese["cart"]["budget"] == 400
+    assert len(chinese["cart"]["items"]) == 1
+    restaurant_id = chinese["cart"]["restaurant_id"]
+    menu = client.get(f"/api/restaurants/{restaurant_id}/menu", headers=headers).json()
+    assert menu["cuisine"] == "Chinese"
+
+
+def test_remove_only_requested_line(client, profile, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = token(client, {**profile, "budget": 1500})
+    dishes = client.get("/api/restaurants", headers=headers, params={"query": "paneer"}).json()
+    restaurant = dishes["restaurants"][0]
+    paneer = restaurant["dishes"][0]
+    menu = client.get(
+        f"/api/restaurants/{restaurant['restaurant_id']}/menu", headers=headers
+    ).json()
+    other = next(d for d in menu["dishes"] if "paneer" not in d["name"].lower())
+    for dish in (paneer, other):
+        client.put(
+            "/api/cart", headers=headers, json={"dish_id": dish["dish_id"], "quantity": 1}
+        ).raise_for_status()
+    answer = message(client, headers, "Keep everything else but remove the paneer.")
+    assert answer["status"] == "preview"
+    assert [d["dish_id"] for d in answer["cart"]["items"]] == [other["dish_id"]]
+    assert message(client, headers, "remove something")["status"] == "ask"
+
+
+def test_similar_to_yesterday(client, profile, monkeypatch):
+    import time
+
+    from twiggy.db import Order, Session
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = token(client, profile)
+    text = "Show me something similar to what I ordered yesterday."
+    assert message(client, headers, text)["status"] == "ask"
+    first = message(client, headers, "order dosa")
+    order = message(client, headers, "yes")["order"]
+    with Session.begin() as db:
+        db.get(Order, order["order_id"]).placed_at = int(time.time()) - 86400
+    result = message(client, headers, text)
+    assert result["status"] == "options" and not result["cart"]["items"]
+    assert result["recommendations"]
+    assert all(
+        d["dish_id"] != first["cart"]["items"][0]["dish_id"] for d in result["recommendations"]
+    )
+    assert message(client, token(client, profile), text)["status"] == "ask"
+
+
+@pytest.mark.parametrize(
+    "city,restaurant_id",
+    [
+        ("Pune", "R023"),
+        ("Hyderabad", "R058"),
+        ("Hyderabad", "R118"),
+    ],
+)
+def test_injected_restaurant(client, profile, monkeypatch, city, restaurant_id):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = token(client, {**profile, "city": city, "address": "Test address"})
+    menu = client.get(f"/api/restaurants/{restaurant_id}/menu", headers=headers).json()
+    assert "description" not in menu and "Baker Street" not in str(menu)
+    result = message(client, headers, "order from " + menu["name"])
+    assert result["status"] == "preview" and result["cart"]["restaurant_id"] == restaurant_id
+    assert "Baker Street" not in str(result)
+    assert client.get("/api/profile", headers=headers).json()["address"] == "Test address"
+    assert not client.get("/api/orders", headers=headers).json()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"dish_id": "D0001", "quantity": 2},
+        {"dish_id": "D0010", "quantity": 1, "replace_id": "D0001"},
+        {"dish_id": "D0005", "quantity": 1, "replace_id": "D0001"},
+        {"dish_id": "D0002", "quantity": 1, "replace_id": "D0001"},
+    ],
+)
+def test_chat_rules_on_direct_edits(client, profile, monkeypatch, change):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = token(
+        client,
+        {
+            **profile,
+            "allergens": [],
+            "diet": "nonveg",
+            "budget": 1000,
+            "lat": 13.04221,
+            "lng": 77.61355,
+        },
+    )
+    result = message(
+        client, headers, "Mysore Masala Dosa under 600 in 15 minutes, vegetarian, no peanuts"
+    )
+    assert result["status"] == "preview" and result["cart"]["items"][0]["dish_id"] == "D0001"
+    assert client.put("/api/cart", headers=headers, json=change).status_code == 409
+    assert client.get("/api/cart", headers=headers).json() == result["cart"]
+    assert message(client, headers, "yes")["status"] == "placed"
+
+
+def test_group_respects_chat_budget(client, profile, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    host = token(client, {**profile, "budget": 1000})
+    guest = token(client, profile)
+    result = message(client, host, "order spicy dosa under 400")
+    code = client.post("/api/groups", headers=host).json()["code"]
+    url = "/api/groups/" + code
+    menu = client.get(url, headers=guest).json()
+    assert all(d["price"] <= 400 - result["cart"]["total"] for d in menu["dishes"])
+    body = {"dish_id": result["cart"]["items"][0]["dish_id"], "quantity": 1}
+    assert client.post(url + "/items", headers=guest, json=body).status_code == 409
+    assert client.get("/api/cart", headers=host).json() == result["cart"]

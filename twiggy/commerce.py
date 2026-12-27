@@ -70,7 +70,33 @@ class Line(MenuItem):
     subtotal: int
 
 
+class CartRules(BaseModel):
+    max_total: int | None = Field(None, gt=0)
+    max_eta: int | None = Field(None, gt=0)
+    allergens: list[str] = Field(default_factory=list, max_length=20)
+    veg: bool = False
+    jain: bool = False
+
+    def tighten(self, other: "CartRules") -> "CartRules":
+        return CartRules(
+            max_total=min(filter(None, (self.max_total, other.max_total)), default=None),
+            max_eta=min(filter(None, (self.max_eta, other.max_eta)), default=None),
+            allergens=sorted(set(self.allergens) | set(other.allergens)),
+            veg=self.veg or other.veg,
+            jain=self.jain or other.jain,
+        )
+
+    def allows(self, dish: MenuItem) -> bool:
+        return not (
+            set(self.allergens).intersection(dish.allergens)
+            or (self.veg and dish.veg_type != "veg")
+            or (self.jain and not dish.jain_friendly)
+            or (self.max_eta and dish.eta_minutes > self.max_eta)
+        )
+
+
 class Cart(BaseModel):
+    rules: CartRules = Field(default_factory=CartRules)
     restaurant_id: str | None
     restaurant: str | None = None
     version: int = 0
@@ -139,7 +165,9 @@ def item(profile, restaurant, dish):
 
 def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
     with Session() as db:
-        profile = Profile.model_validate(db.get(User, user_id).profile)
+        user = db.get(User, user_id)
+        profile = Profile.model_validate(user.profile)
+        rules = CartRules.model_validate(user.cart_rules or {})
         query = select(Restaurant, Dish).join(Dish).where(Restaurant.city == profile.city)
         if restaurant_id:
             query = query.where(Restaurant.id == restaurant_id)
@@ -171,11 +199,17 @@ def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
                 continue
             if filters.query.casefold() not in f"{restaurant.name} {dish.name}".casefold():
                 continue
-            if dish.price > min(profile.budget, filters.max_price or profile.budget):
+            if dish.price > min(
+                profile.budget,
+                rules.max_total or profile.budget,
+                filters.max_price or profile.budget,
+            ):
                 continue
             if not filters.min_spice <= dish.spice_level <= filters.max_spice:
                 continue
             result = item(profile, restaurant, dish)
+            if not rules.allows(result):
+                continue
             if filters.max_eta_minutes and result.eta_minutes > filters.max_eta_minutes:
                 continue
             matches[restaurant.id].dishes.append(result)
@@ -188,6 +222,8 @@ def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
 
 def cart(db, user):
     profile = Profile.model_validate(user.profile)
+    rules = CartRules.model_validate(user.cart_rules or {})
+    budget = min(profile.budget, rules.max_total or profile.budget)
     rows = db.execute(
         select(CartItem, Dish, Restaurant)
         .join(Dish, Dish.id == CartItem.dish_id)
@@ -212,8 +248,10 @@ def cart(db, user):
             )
         )
     total = sum(line.subtotal for line in lines)
-    if total > profile.budget:
-        raise HTTPException(409, "Cart exceeds your budget")
+    if total > budget:
+        raise HTTPException(409, f"Cart exceeds your ₹{budget} budget")
+    if any(not rules.allows(line) for line in lines):
+        raise HTTPException(409, "Dish conflicts with the cart's diet, allergens or delivery limit")
     invites = db.scalars(
         select(GroupInvite).where(
             GroupInvite.host_id == user.id, GroupInvite.expires_at > time.time()
@@ -227,7 +265,8 @@ def cart(db, user):
         version=user.cart_version,
         items=lines,
         total=total,
-        budget=profile.budget,
+        rules=rules,
+        budget=budget,
         eta_minutes=max((line.eta_minutes for line in lines), default=0),
     )
 
@@ -246,6 +285,7 @@ def change_cart(
     replace_id=None,
     invite_id=None,
     contributor=None,
+    rules: CartRules | None = None,
 ) -> Cart:
     with write_session() as db:
         user = db.get(User, user_id, with_for_update=True)
@@ -276,9 +316,14 @@ def change_cart(
             db.delete(entry)
         user.cart_version += 1
         db.flush()
+        if rules:
+            current_rules = CartRules.model_validate(user.cart_rules or {})
+            user.cart_rules = current_rules.tighten(rules).model_dump()
         # A failed check rolls back the entire mutation, including a swap.
         current = cart(db, user)
         if not current.items:
+            user.cart_rules = None
+            current = cart(db, user)
             db.execute(delete(GroupInvite).where(GroupInvite.host_id == user_id))
         elif replace_id:
             db.execute(
@@ -344,6 +389,7 @@ def place_order(user_id: str, confirmation_id: str, confirm_large_order: bool = 
         )
         db.add(order)
         db.execute(delete(CartItem).where(CartItem.user_id == user_id))
+        user.cart_rules = None
         db.execute(delete(GroupInvite).where(GroupInvite.host_id == user_id))
         user.cart_version += 1
         db.flush()

@@ -14,6 +14,10 @@ calling the same functions in `twiggy/commerce.py`. No tool takes a user ID from
   budget on every mutation and again at checkout.
 - Orders use one restaurant per cart. A swap is one transaction. Failed edits roll back
   both the removal and the addition.
+- Genie passes order limits through the optional MCP `rules` argument. The cart
+  stores the strictest budget, diet, allergen and ETA limits with the user.
+  Manual edits, MCP clients and group additions share this check. Emptying the
+  cart or placing the order clears the limits. The profile keeps its defaults.
 - ETA uses great-circle distance at an assumed 20 km/h, rounded up to whole travel
   minutes, plus prep time. A city-only profile uses the mean restaurant coordinates
   for that city. A cart uses the slowest dish. The total is the sum of line prices.

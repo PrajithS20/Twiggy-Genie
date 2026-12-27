@@ -3,6 +3,7 @@ import json
 import logging
 import re
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 import httpx
@@ -17,8 +18,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
 from .auth import UserID, bearer, digest
+from .commerce import CartRules, MenuItem
 from .db import Conversation, Order, Session, User
-from .language import Intent, interpret
+from .language import Intent, interpret, parse
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
@@ -51,6 +53,23 @@ def save_state(key, state):
         db.merge(Conversation(token_digest=key, state=state))
 
 
+def yesterday_order(user_id):
+    local = timezone(timedelta(hours=5, minutes=30))
+    midnight = datetime.now(local).replace(hour=0, minute=0, second=0, microsecond=0)
+    with Session() as db:
+        return db.scalar(
+            select(Order)
+            .where(
+                Order.user_id == user_id,
+                ~Order.cancelled,
+                Order.placed_at >= int((midnight - timedelta(days=1)).timestamp()),
+                Order.placed_at < int(midnight.timestamp()),
+            )
+            .order_by(Order.placed_at.desc(), Order.id.desc())
+            .limit(1)
+        )
+
+
 @asynccontextmanager
 async def connect(app, token):
     # Use the same MCP protocol and bearer checks without a second public network hop.
@@ -75,7 +94,8 @@ def summary(cart):
 
 
 class Genie:
-    def __init__(self, session, state, profile, last, events, message):
+    def __init__(self, session, state, profile, last, events, message, user_id):
+        self.user_id = user_id
         self.message = message
         self.recommendations = []
         self.has_more = False
@@ -100,22 +120,6 @@ class Genie:
     async def preview(self):
         if not self.cart["items"]:
             return "empty", "Your cart is empty. What would you like to eat?"
-        if self.cart["total"] > self.state.get("max_total", self.profile["budget"]):
-            return (
-                "refuse",
-                "The cart exceeds your requested budget. Reduce the quantity before ordering.",
-            )
-        for item in self.cart["items"]:
-            if (
-                set(item["allergens"]) & set(self.state.get("allergens", []))
-                or (self.state.get("veg") and item["veg_type"] != "veg")
-                or (self.state.get("jain") and not item["jain_friendly"])
-                or (self.state.get("max_eta") and item["eta_minutes"] > self.state["max_eta"])
-            ):
-                return (
-                    "refuse",
-                    "The cart no longer matches your request. Please remove the conflicting dish.",
-                )
         preview = await self.call("preview_order")
         self.cart = preview["cart"]
         self.state["preview"] = preview["confirmation_id"]
@@ -157,7 +161,7 @@ class Genie:
         if intent.action == "edit" and not intent.quantity:
             return "ask", "How many servings would you like?"
         quantity = intent.quantity if intent.action == "edit" else 0
-        limit = self.state.get("max_total", self.profile["budget"])
+        limit = min(self.cart["budget"], intent.max_total or self.cart["budget"])
         item = selected[0]
         total = self.cart["total"] - item["subtotal"] + quantity * item["price"]
         if total > limit:
@@ -165,10 +169,22 @@ class Genie:
                 "refuse",
                 f"That would cost ₹{total}, above your ₹{limit} limit. How many servings would you like?",
             )
-        self.cart = await self.call("update_cart", dish_id=item["dish_id"], quantity=quantity)
+        self.cart = await self.call(
+            "update_cart",
+            dish_id=item["dish_id"],
+            quantity=quantity,
+            rules=self.rules(intent).model_dump(),
+        )
+        self.state.pop("choices", None)
+        self.state.pop("recommendations", None)
         return await self.preview()
 
-    async def find(self, intent, text):
+    def rules(self, intent):
+        return CartRules.model_validate(self.cart["rules"]).tighten(
+            CartRules.model_validate(intent.model_dump())
+        )
+
+    async def find(self, intent, text, *, cheaper=False, similar_to=None):
         items = self.cart["items"]
         swapping = intent.action == "swap"
         old = None
@@ -207,28 +223,16 @@ class Genie:
                 "What kind of food would you like, for example a dosa, biryani, or dessert?",
             )
         quantity = intent.quantity or (old["quantity"] if old else 1)
-        limit = min(
-            self.profile["budget"],
-            self.state.get("max_total", self.profile["budget"]),
-            intent.max_total or self.profile["budget"],
-        )
+        rules = self.rules(intent)
+        limit = min(self.cart["budget"], rules.max_total or self.cart["budget"])
         remaining = limit - self.cart["total"] + (old["subtotal"] if old else 0)
+        if cheaper and old:
+            remaining = min(remaining, old["subtotal"] - 1)
         if remaining < quantity:
             return "refuse", f"Your ₹{limit} limit leaves too little for that order."
-        excluded = sorted(set(self.state.get("allergens", [])) | set(intent.allergens))
-        veg = intent.veg or self.state.get("veg", False)
-        jain = intent.jain or self.state.get("jain", False)
-        eta = min(
-            [n for n in (self.state.get("max_eta"), intent.max_eta) if n is not None], default=None
-        )
-        if any(
-            set(d["allergens"]) & set(excluded)
-            or (veg and d["veg_type"] != "veg")
-            or (jain and not d["jain_friendly"])
-            or (eta and d["eta_minutes"] > eta)
-            for d in items
-            if d != old
-        ):
+        excluded = rules.allergens
+        veg, jain, eta = rules.veg, rules.jain, rules.max_eta
+        if any(not rules.allows(MenuItem.model_validate(d)) for d in items if d != old):
             return (
                 "refuse",
                 "Your current cart conflicts with that request. Please remove the conflicting item first.",
@@ -256,6 +260,8 @@ class Genie:
                 or r["restaurant_id"] == self.cart["restaurant_id"]
             )
             and (not old or self.message.dish_id or old["dish_id"] != d["dish_id"])
+            and d["dish_id"] != similar_to
+            and (not cheaper or d["price"] * quantity < old["subtotal"])
         ]
         if not candidates:
             label = intent.query or intent.cuisine or "a matching dish"
@@ -286,7 +292,11 @@ class Genie:
         page = options[offset : offset + 3]
         self.has_more = len(options) > 3
         self.state.update(
-            offset=offset, search=intent.model_dump(), choices=[d["dish_id"] for _, d in page]
+            offset=offset,
+            search=intent.model_dump(),
+            choices=[d["dish_id"] for _, d in page],
+            cheaper=cheaper,
+            similar_to=similar_to,
         )
         for restaurant, dish in page:
             checks = [
@@ -305,6 +315,7 @@ class Genie:
             self.recommendations.append(
                 {**dish, "restaurant": restaurant["name"], "checks": checks}
             )
+        self.state["recommendations"] = self.recommendations
         if self.message.more:
             return "options", "Here are more matching dishes. Choose one to update your cart."
         choice = self.message.dish_id
@@ -313,20 +324,45 @@ class Genie:
         restaurant, dish = next(((r, d) for r, d in options if d["dish_id"] == choice), page[0])
         if old:
             self.cart = await self.call(
-                "update_cart", dish_id=dish["dish_id"], quantity=quantity, replace_id=old["dish_id"]
+                "update_cart",
+                dish_id=dish["dish_id"],
+                quantity=quantity,
+                replace_id=old["dish_id"],
+                rules=rules.model_dump(),
             )
         else:
-            self.cart = await self.call("add_to_cart", dish_id=dish["dish_id"], quantity=quantity)
-        self.state.update(max_total=limit, allergens=excluded, veg=veg, jain=jain, max_eta=eta)
+            self.cart = await self.call(
+                "add_to_cart", dish_id=dish["dish_id"], quantity=quantity, rules=rules.model_dump()
+            )
         status, message = await self.preview()
         if status == "preview":
             count = len(page)
-            message = f"I found {count} matching {'dishes' if count != 1 else 'dish'}. I’ve added {dish['name']}. Reply yes to place this order."
+            message = f"I found {count} matching {'dishes' if count != 1 else 'dish'}.\n{message}"
         return status, message
+
+    def explain(self, cheapest):
+        options = self.state.get("recommendations", [])
+        if cheapest and options:
+            dish = min(options, key=lambda d: d["price"])
+            return (
+                "info",
+                f"{dish['name']} from {dish['restaurant']} is cheapest at ₹{dish['price']} per serving.",
+            )
+        selected = {item["dish_id"] for item in self.cart["items"]}
+        dish = next((d for d in options if d["dish_id"] in selected), None)
+        if not dish:
+            return "ask", "Which recommendation would you like to review?"
+        checks = ", ".join(dish["checks"])
+        return (
+            "info",
+            f"{dish['name']} has a {dish['rating']} rating and a {dish['eta_minutes']} min ETA. {checks}.",
+        )
 
     async def turn(self, text):
         normalized = text.lower().strip(" .!?")
         self.cart = await self.call("view_cart")
+        if self.state.get("version") != self.cart["version"]:
+            self.state.clear()
         if self.message.more or self.message.dish_id:
             if not self.state.get("search") or (
                 self.message.dish_id and self.message.dish_id not in self.state.get("choices", [])
@@ -339,7 +375,12 @@ class Genie:
                     intent.quantity = self.cart["items"][0]["quantity"]
             if self.message.dish_id:
                 self.state.pop("preview", None)
-            return await self.find(intent, text)
+            return await self.find(
+                intent,
+                text,
+                cheaper=self.state.get("cheaper", False),
+                similar_to=self.state.get("similar_to"),
+            )
         if self.state.get("alternative") and normalized in YES | {
             "show alternatives",
             "alternatives",
@@ -354,11 +395,54 @@ class Genie:
         self.state.pop("alternative", None)
         if normalized in YES:
             return await self.approve()
-        self.state.pop("preview", None)
         if normalized in NO:
+            self.state.pop("preview", None)
             return "declined", "Okay, I’ll keep the cart without placing an order."
+        if re.search(
+            r"\b(?:which|what|is)\b.*\b(?:cheapest|least expensive|lowest price)\b", normalized
+        ):
+            return self.explain(True)
+        if re.search(
+            r"\bwhy\b.*\b(?:recommend|suggest|choose|pick|selected|this|that)\b", normalized
+        ):
+            return self.explain(False)
+        self.state.pop("preview", None)
         if not self.cart["items"]:
             self.state.clear()
+        if re.search(r"\bsimilar\b.*\byesterday\b", normalized):
+            previous = await run_in_threadpool(yesterday_order, self.user_id)
+            if not previous:
+                return (
+                    "ask",
+                    "I found no order from yesterday. What dish should I use as a starting point?",
+                )
+            if len(previous.snapshot["items"]) != 1:
+                return (
+                    "ask",
+                    "Which dish from yesterday’s order would you like something similar to?",
+                )
+            dish = previous.snapshot["items"][0]
+            name = dish["name"].split(" (")[0]
+            intent = parse(text)
+            intent.query = name
+            intent.action = "swap" if self.cart["items"] else "find"
+            self.message.more = True
+            self.state["offset"] = -3
+            return await self.find(intent, text, similar_to=dish["dish_id"])
+        if (
+            re.search(r"\b(?:cheaper|less expensive|lower the cost)\b", normalized)
+            and self.cart["items"]
+        ):
+            intent = parse(text)
+            if len(self.cart["items"]) > 1 and not intent.query:
+                return "ask", "Which dish should I replace with a cheaper option?"
+            intent.action = "swap"
+            intent.light = True
+            if not intent.query and not intent.cuisine:
+                previous = self.state.get("search", {})
+                intent.min_spice = previous.get("min_spice", 0)
+                intent.max_spice = previous.get("max_spice", 5)
+            return await self.find(intent, text, cheaper=True)
         intent, self.mode, *self.tokens = await interpret(text)
         if self.message.order_id:
             self.order = await self.call("track_order", order_id=self.message.order_id)
@@ -392,6 +476,12 @@ class Genie:
         if intent.action == "preview":
             return await self.preview()
         if intent.action in ("edit", "remove"):
+            if (
+                intent.action == "remove"
+                and not intent.query
+                and not re.search(r"\b(?:clear|empty|everything|all|hatao|hata do)\b", normalized)
+            ):
+                return "ask", "Which item should I remove?"
             return await self.edit(intent)
         if intent.action == "ask":
             return "ask", "What kind of food would you like?"
@@ -402,12 +492,13 @@ async def respond(app, user_id, token, message, events):
     key = digest(token)
     state, profile, last = await run_in_threadpool(read_state, key, user_id)
     async with connect(app, token) as session:
-        genie = Genie(session, state, profile, last, events, message)
+        genie = Genie(session, state, profile, last, events, message, user_id)
         try:
             status, reply = await genie.turn(message.text)
         except ToolFailure as exc:
             state.pop("preview", None)
             status, reply = "refuse", str(exc)
+        state["version"] = genie.cart["version"]
         await run_in_threadpool(save_state, key, state)
         return {
             "type": "done",
@@ -418,7 +509,7 @@ async def respond(app, user_id, token, message, events):
             "recommendations": genie.recommendations,
             "has_more": genie.has_more,
             "alternative": bool(state.get("alternative")),
-            "limit": state.get("max_total", profile["budget"]),
+            "limit": genie.cart["budget"],
             "mode": genie.mode,
             "input_tokens": genie.tokens[0],
             "output_tokens": genie.tokens[1],

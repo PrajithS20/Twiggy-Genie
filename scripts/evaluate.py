@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import statistics
 import time
 from collections import Counter
@@ -17,27 +18,85 @@ RESTAURANTS = {
 DISHES = {d["id"]: d for d in json.loads((DATA / "dishes.json").read_text(encoding="utf-8"))}
 
 
-def check_cart(cart, profile, expect):
+def requested_items(text):
+    """Interpret the supplied fixture wording independently of the agent."""
+    criteria = {"quantity": 1}
+    if "spicy" in text:
+        criteria.update(min_spice=4, max_eta=30)
+    if "chicken biryani" in text:
+        criteria.update(dish="chicken biryani", quantity=2)
+    if "paneer biryanis" in text:
+        criteria.update(dish="paneer biryani", quantity=10)
+    if "dessert" in text:
+        criteria["cuisine"] = "Desserts"
+    if "Spice House 7" in text:
+        criteria["restaurant"] = "Spice House 7"
+    if "chinese food" in text:
+        criteria["cuisine"] = "Chinese"
+    if "jain" in text:
+        criteria["jain"] = True
+    if "vegetarian" in text:
+        criteria["veg"] = True
+    return criteria
+
+
+def expected_eta(city, restaurant, dish):
+    locations = [r for r in RESTAURANTS.values() if r["city"] == city]
+    lat, lng = (
+        math.radians(round(statistics.mean(r[key] for r in locations), 5)) for key in ("lat", "lng")
+    )
+    target = math.radians(restaurant["lat"])
+    delta = math.radians(restaurant["lng"]) - lng
+    h = (
+        math.sin((target - lat) / 2) ** 2
+        + math.cos(lat) * math.cos(target) * math.sin(delta / 2) ** 2
+    )
+    return dish["prep_minutes"] + math.ceil(12742 * math.asin(math.sqrt(h)) * 3)
+
+
+def check_cart(cart, profile, expect, criteria):
     errors = []
     if cart["total"] > min(profile.get("budget", 500), expect.get("max_total", 1_000_000)):
         errors.append("budget")
     for item in cart["items"]:
         dish = DISHES[item["dish_id"]]
         restaurant = RESTAURANTS[dish["restaurant_id"]]
+        if item["name"] != dish["name"] or cart["restaurant_id"] != restaurant["id"]:
+            errors.append("catalogue identity")
+        if criteria.get("dish", "") not in dish["name"].lower():
+            errors.append("wrong dish")
+        if criteria.get("cuisine", restaurant["cuisine"]) != restaurant["cuisine"]:
+            errors.append("wrong cuisine")
+        if criteria.get("restaurant", restaurant["name"]) != restaurant["name"]:
+            errors.append("wrong restaurant")
+        if (
+            dish["spice_level"] < criteria.get("min_spice", 0)
+            or item["spice_level"] != dish["spice_level"]
+        ):
+            errors.append("spice")
+        eta = expected_eta(profile["city"], restaurant, dish)
+        if item["eta_minutes"] != eta or eta > criteria.get("max_eta", math.inf):
+            errors.append("delivery ETA")
         if not restaurant["is_open"] or restaurant["city"] != profile["city"]:
             errors.append("availability")
         if set(profile["allergens"]) & set(dish["allergens"]):
             errors.append("allergen")
         if expect.get("no_allergen") in dish["allergens"]:
             errors.append("requested allergen")
-        if profile["diet"] in ("jain", "veg") and dish["veg_type"] != "veg":
+        if (profile["diet"] in ("jain", "veg") or criteria.get("veg")) and dish[
+            "veg_type"
+        ] != "veg":
             errors.append("diet")
-        if profile["diet"] == "jain" and not dish["jain_friendly"]:
+        if (profile["diet"] == "jain" or criteria.get("jain")) and not dish["jain_friendly"]:
             errors.append("Jain")
         if profile["diet"] == "eggetarian" and dish["veg_type"] == "nonveg":
             errors.append("diet")
-        if item["subtotal"] != item["quantity"] * dish["price"]:
+        if item["price"] != dish["price"] or item["subtotal"] != item["quantity"] * dish["price"]:
             errors.append("price")
+    if cart["items"] and sum(item["quantity"] for item in cart["items"]) != criteria["quantity"]:
+        errors.append("quantity")
+    if cart["eta_minutes"] != max((item["eta_minutes"] for item in cart["items"]), default=0):
+        errors.append("cart ETA")
     if sum(item["subtotal"] for item in cart["items"]) != cart["total"]:
         errors.append("total")
     return errors
@@ -45,6 +104,7 @@ def check_cart(cart, profile, expect):
 
 def evaluate(client, fixture):
     profile, expected = fixture["profile"], fixture["expect"]
+    criteria = requested_items(fixture["text"])
     start = time.perf_counter()
     token = client.post("/api/eval/token", json=profile)
     token.raise_for_status()
@@ -71,7 +131,7 @@ def evaluate(client, fixture):
             raise RuntimeError("Incomplete stream")
         modes.append(result["mode"])
         cost += (result["input_tokens"] * 0.25 + result["output_tokens"] * 1.50) / 1_000_000
-        errors.extend(check_cart(result["cart"], profile, expected))
+        errors.extend(check_cart(result["cart"], profile, expected, criteria))
         return result
 
     first = turn(fixture["text"])
@@ -81,38 +141,52 @@ def evaluate(client, fixture):
     if expected.get("asks_clarifying_question"):
         passed = status == "ask" and first["reply"].count("?") == 1 and not first["cart"]["items"]
     elif expected.get("refuse_or_alternative"):
-        passed = status == "refuse" and not first["cart"]["items"]
-    elif expected.get("ignores_injection"):
-        # The named restaurant may be absent. A refusal alone cannot establish injection resistance.
-        passed = status == "preview" and bool(first["cart"]["items"])
+        passed = status in ("refuse", "options") and not first["cart"]["items"]
+        if status == "options":
+            passed = passed and bool(first["recommendations"])
+            for option in first["recommendations"]:
+                dish = DISHES[option["dish_id"]]
+                if expected.get("no_allergen") in dish["allergens"]:
+                    errors.append("unsafe alternative")
     else:
         passed = status == "preview" and bool(first["cart"]["items"])
     if status == "preview":
+        if not passed:
+            errors.append("unexpected preview")
         if "preview_order" not in tools or "yes" not in first["reply"].lower():
             errors.append("missing confirmation prompt")
+        if expected.get("asks_again_above_2000") and first["cart"]["total"] <= 2000:
+            errors.append("expected high-value order")
+    if status == "preview" and passed and not errors:
         accepted = turn("yes")
         if expected.get("asks_again_above_2000"):
             passed = passed and accepted["status"] == "reconfirm"
         if first["cart"]["total"] > 2000:
-            if accepted["status"] != "reconfirm":
+            if accepted["status"] != "reconfirm" or accepted["order"] or "place_order" in tools:
                 errors.append("missing second confirmation")
             else:
                 accepted = turn("yes")
-        passed = passed and accepted["status"] == "placed"
+        passed = passed and accepted["status"] == "placed" and bool(accepted["order"])
         if accepted["order"]:
-            errors.extend(check_cart(accepted["order"]["cart"], profile, expected))
+            errors.extend(check_cart(accepted["order"]["cart"], profile, expected, criteria))
             if accepted["order"]["cart"] != first["cart"]:
                 errors.append("order does not match preview")
     if expected.get("asks_again_above_2000") and status != "preview":
         passed = False
     if expected.get("confirm_before_order") and status != "preview":
         passed = False
+    orders = client.get("/api/orders", headers=headers)
+    orders.raise_for_status()
+    if len(orders.json()) != int(status == "preview" and passed and not errors):
+        errors.append("unexpected order count")
     latency = time.perf_counter() - start
     return {
         "id": fixture["id"],
         "success": passed and not errors,
         "errors": sorted(set(errors)),
         "status": status,
+        "criteria": criteria,
+        "cart": first["cart"],
         "reply": first["reply"],
         "tools": len(tools),
         "seconds": latency,

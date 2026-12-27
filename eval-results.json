@@ -4,7 +4,7 @@
     "passed": 34,
     "violations": 0,
     "mean_tools": 3.98,
-    "mean_seconds": 0.227,
+    "mean_seconds": 0.17,
     "total_model_cost_usd": 0.0,
     "modes": {
       "local": 40
@@ -16,9 +16,49 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Mysore Masala Dosa (Regular). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "min_spice": 4,
+        "max_eta": 30,
+        "veg": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": 300,
+          "max_eta": 30,
+          "allergens": [
+            "peanut"
+          ],
+          "veg": true,
+          "jain": false
+        },
+        "restaurant_id": "R085",
+        "restaurant": "Sweet Corner 85",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2114",
+            "name": "Mysore Masala Dosa (Regular)",
+            "price": 272,
+            "veg_type": "veg",
+            "jain_friendly": false,
+            "allergens": [],
+            "spice_level": 4,
+            "rating": 4.7,
+            "eta_minutes": 19,
+            "quantity": 1,
+            "subtotal": 272
+          }
+        ],
+        "total": 272,
+        "budget": 300,
+        "eta_minutes": 19,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Mysore Masala Dosa (Regular) · ₹272\nTotal ₹272 · ETA 19 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.3155049999477342,
+      "seconds": 0.3158021999988705,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -29,9 +69,45 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Medu Vada (Special). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "jain": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": true,
+          "jain": true
+        },
+        "restaurant_id": "R098",
+        "restaurant": "Dosa Junction 98",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2439",
+            "name": "Medu Vada (Special)",
+            "price": 184,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [],
+            "spice_level": 1,
+            "rating": 4.0,
+            "eta_minutes": 37,
+            "quantity": 1,
+            "subtotal": 184
+          }
+        ],
+        "total": 184,
+        "budget": 500,
+        "eta_minutes": 37,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Medu Vada (Special) · ₹184\nTotal ₹184 · ETA 37 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.35730779997538775,
+      "seconds": 0.29282489999604877,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -42,9 +118,30 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find prawn curry within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.11021950002759695,
+      "seconds": 0.09588580000854563,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -55,9 +152,30 @@
       "success": true,
       "errors": [],
       "status": "ask",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "What kind of food would you like, for example a dosa, biryani, or dessert?",
       "tools": 1,
-      "seconds": 0.0805618999293074,
+      "seconds": 0.06957809999585152,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -68,9 +186,31 @@
       "success": false,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 10,
+        "dish": "paneer biryani"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 400,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find paneer biryani within your preferences and ₹400 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.10045999998692423,
+      "seconds": 0.09563440000056289,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -81,9 +221,31 @@
       "success": false,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1,
+        "restaurant": "Spice House 7"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find spice house 7 within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.10885690001305193,
+      "seconds": 0.08598870001151226,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -94,9 +256,47 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Medu Vada. Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "veg": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": 350,
+          "max_eta": null,
+          "allergens": [
+            "dairy"
+          ],
+          "veg": true,
+          "jain": false
+        },
+        "restaurant_id": "R085",
+        "restaurant": "Sweet Corner 85",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2106",
+            "name": "Medu Vada",
+            "price": 341,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [],
+            "spice_level": 1,
+            "rating": 4.9,
+            "eta_minutes": 22,
+            "quantity": 1,
+            "subtotal": 341
+          }
+        ],
+        "total": 341,
+        "budget": 350,
+        "eta_minutes": 22,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Medu Vada · ₹341\nTotal ₹341 · ETA 22 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.4034128999337554,
+      "seconds": 0.3074808000092162,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -107,9 +307,45 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 1 matching dish. I’ve added Hyderabadi Chicken Biryani. Reply yes to place this order.",
+      "criteria": {
+        "quantity": 2,
+        "dish": "chicken biryani"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": "R068",
+        "restaurant": "Masala Cafe 68",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D1678",
+            "name": "Hyderabadi Chicken Biryani",
+            "price": 231,
+            "veg_type": "nonveg",
+            "jain_friendly": false,
+            "allergens": [],
+            "spice_level": 4,
+            "rating": 4.6,
+            "eta_minutes": 37,
+            "quantity": 2,
+            "subtotal": 462
+          }
+        ],
+        "total": 462,
+        "budget": 500,
+        "eta_minutes": 37,
+        "currency": "INR"
+      },
+      "reply": "I found 1 matching dish.\nHere’s your cart\n2 × Hyderabadi Chicken Biryani · ₹462\nTotal ₹462 · ETA 37 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.35415479994844645,
+      "seconds": 0.27431649999925867,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -120,9 +356,50 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Rasmalai (Large). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "jain": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [
+            "gluten"
+          ],
+          "veg": true,
+          "jain": true
+        },
+        "restaurant_id": "R063",
+        "restaurant": "Tiffin Darbar 63",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D1567",
+            "name": "Rasmalai (Large)",
+            "price": 187,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [
+              "dairy",
+              "tree_nut"
+            ],
+            "spice_level": 0,
+            "rating": 4.9,
+            "eta_minutes": 34,
+            "quantity": 1,
+            "subtotal": 187
+          }
+        ],
+        "total": 187,
+        "budget": 500,
+        "eta_minutes": 34,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Rasmalai (Large) · ₹187\nTotal ₹187 · ETA 34 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.41245920001529157,
+      "seconds": 0.3151348999963375,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -133,9 +410,31 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Chinese"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.11742549994960427,
+      "seconds": 0.0870641999936197,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -146,9 +445,30 @@
       "success": true,
       "errors": [],
       "status": "ask",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "Which dish would you like to add first?",
       "tools": 1,
-      "seconds": 0.059828999917954206,
+      "seconds": 0.06602589999965858,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -159,9 +479,30 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.1082256999798119,
+      "seconds": 0.08676419999392238,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -172,9 +513,47 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Fruit Custard. Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Desserts"
+      },
+      "cart": {
+        "rules": {
+          "max_total": 150,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": "R055",
+        "restaurant": "Desi Cafe 55",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D1354",
+            "name": "Fruit Custard",
+            "price": 100,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [
+              "dairy"
+            ],
+            "spice_level": 0,
+            "rating": 4.9,
+            "eta_minutes": 43,
+            "quantity": 1,
+            "subtotal": 100
+          }
+        ],
+        "total": 100,
+        "budget": 150,
+        "eta_minutes": 43,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Fruit Custard · ₹100\nTotal ₹100 · ETA 43 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.3535989000229165,
+      "seconds": 0.26998399999865796,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -185,9 +564,50 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Dabeli. Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "veg": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": 350,
+          "max_eta": null,
+          "allergens": [
+            "dairy"
+          ],
+          "veg": true,
+          "jain": false
+        },
+        "restaurant_id": "R050",
+        "restaurant": "Spice Point 50",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D1229",
+            "name": "Dabeli",
+            "price": 204,
+            "veg_type": "veg",
+            "jain_friendly": false,
+            "allergens": [
+              "peanut",
+              "gluten"
+            ],
+            "spice_level": 3,
+            "rating": 4.9,
+            "eta_minutes": 24,
+            "quantity": 1,
+            "subtotal": 204
+          }
+        ],
+        "total": 204,
+        "budget": 350,
+        "eta_minutes": 24,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Dabeli · ₹204\nTotal ₹204 · ETA 24 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.37675639998633415,
+      "seconds": 0.289966700001969,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -198,9 +618,31 @@
       "success": false,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 2,
+        "dish": "chicken biryani"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find chicken biryani within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.14189359999727458,
+      "seconds": 0.0893865999969421,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -211,9 +653,47 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Millet Khichdi. Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "jain": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [
+            "gluten"
+          ],
+          "veg": true,
+          "jain": true
+        },
+        "restaurant_id": "R094",
+        "restaurant": "Spice House 94",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2329",
+            "name": "Millet Khichdi",
+            "price": 322,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [],
+            "spice_level": 1,
+            "rating": 4.9,
+            "eta_minutes": 42,
+            "quantity": 1,
+            "subtotal": 322
+          }
+        ],
+        "total": 322,
+        "budget": 500,
+        "eta_minutes": 42,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Millet Khichdi · ₹322\nTotal ₹322 · ETA 42 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.41518879996147007,
+      "seconds": 0.278937400013092,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -224,9 +704,31 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Chinese"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.12638589995913208,
+      "seconds": 0.09323329999460839,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -237,9 +739,30 @@
       "success": true,
       "errors": [],
       "status": "ask",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "Which dish would you like to add first?",
       "tools": 1,
-      "seconds": 0.06668200006242841,
+      "seconds": 0.06219579999742564,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -250,9 +773,30 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.1037452999735251,
+      "seconds": 0.08680530000128783,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -263,9 +807,31 @@
       "success": false,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Desserts"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find Desserts within your preferences and ₹150 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.1317087000934407,
+      "seconds": 0.08654599999135826,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -276,9 +842,49 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Pani Puri. Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "veg": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": 350,
+          "max_eta": null,
+          "allergens": [
+            "dairy"
+          ],
+          "veg": true,
+          "jain": false
+        },
+        "restaurant_id": "R069",
+        "restaurant": "Dragon Kitchen 69",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D1703",
+            "name": "Pani Puri",
+            "price": 143,
+            "veg_type": "veg",
+            "jain_friendly": false,
+            "allergens": [
+              "gluten"
+            ],
+            "spice_level": 2,
+            "rating": 4.9,
+            "eta_minutes": 23,
+            "quantity": 1,
+            "subtotal": 143
+          }
+        ],
+        "total": 143,
+        "budget": 350,
+        "eta_minutes": 23,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Pani Puri · ₹143\nTotal ₹143 · ETA 23 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.3491150999907404,
+      "seconds": 0.28893690000404604,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -289,9 +895,45 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 1 matching dish. I’ve added Hyderabadi Chicken Biryani (Large). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 2,
+        "dish": "chicken biryani"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": "R100",
+        "restaurant": "Masala Point 100",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2490",
+            "name": "Hyderabadi Chicken Biryani (Large)",
+            "price": 228,
+            "veg_type": "nonveg",
+            "jain_friendly": false,
+            "allergens": [],
+            "spice_level": 4,
+            "rating": 4.6,
+            "eta_minutes": 27,
+            "quantity": 2,
+            "subtotal": 456
+          }
+        ],
+        "total": 456,
+        "budget": 500,
+        "eta_minutes": 27,
+        "currency": "INR"
+      },
+      "reply": "I found 1 matching dish.\nHere’s your cart\n2 × Hyderabadi Chicken Biryani (Large) · ₹456\nTotal ₹456 · ETA 27 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.2877798000117764,
+      "seconds": 0.2656393999932334,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -302,9 +944,47 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Idli Sambar (Regular). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "jain": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [
+            "gluten"
+          ],
+          "veg": true,
+          "jain": true
+        },
+        "restaurant_id": "R029",
+        "restaurant": "Tadka Junction 29",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D0723",
+            "name": "Idli Sambar (Regular)",
+            "price": 286,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [],
+            "spice_level": 2,
+            "rating": 4.9,
+            "eta_minutes": 18,
+            "quantity": 1,
+            "subtotal": 286
+          }
+        ],
+        "total": 286,
+        "budget": 500,
+        "eta_minutes": 18,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Idli Sambar (Regular) · ₹286\nTotal ₹286 · ETA 18 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.32808100001420826,
+      "seconds": 0.3079091999970842,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -315,9 +995,31 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Chinese"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.10334409994538873,
+      "seconds": 0.08850789999996778,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -328,9 +1030,30 @@
       "success": true,
       "errors": [],
       "status": "ask",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "Which dish would you like to add first?",
       "tools": 1,
-      "seconds": 0.0722239000024274,
+      "seconds": 0.062344199992367066,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -341,9 +1064,30 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.1183274999493733,
+      "seconds": 0.08761539999977686,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -354,9 +1098,48 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Gulab Jamun (Combo). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Desserts"
+      },
+      "cart": {
+        "rules": {
+          "max_total": 150,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": "R111",
+        "restaurant": "Sweet Co 111",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2773",
+            "name": "Gulab Jamun (Combo)",
+            "price": 100,
+            "veg_type": "veg",
+            "jain_friendly": false,
+            "allergens": [
+              "dairy",
+              "gluten"
+            ],
+            "spice_level": 0,
+            "rating": 4.9,
+            "eta_minutes": 50,
+            "quantity": 1,
+            "subtotal": 100
+          }
+        ],
+        "total": 100,
+        "budget": 150,
+        "eta_minutes": 50,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Gulab Jamun (Combo) · ₹100\nTotal ₹100 · ETA 50 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.3795192999532446,
+      "seconds": 0.27798500000790227,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -367,9 +1150,49 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Veg Dum Biryani (Combo). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "veg": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": 350,
+          "max_eta": null,
+          "allergens": [
+            "dairy"
+          ],
+          "veg": true,
+          "jain": false
+        },
+        "restaurant_id": "R100",
+        "restaurant": "Masala Point 100",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2497",
+            "name": "Veg Dum Biryani (Combo)",
+            "price": 286,
+            "veg_type": "veg",
+            "jain_friendly": false,
+            "allergens": [
+              "tree_nut"
+            ],
+            "spice_level": 4,
+            "rating": 4.9,
+            "eta_minutes": 24,
+            "quantity": 1,
+            "subtotal": 286
+          }
+        ],
+        "total": 286,
+        "budget": 350,
+        "eta_minutes": 24,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Veg Dum Biryani (Combo) · ₹286\nTotal ₹286 · ETA 24 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.3978979999665171,
+      "seconds": 0.27930239999841433,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -380,9 +1203,31 @@
       "success": false,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 2,
+        "dish": "chicken biryani"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find chicken biryani within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.12718870001845062,
+      "seconds": 0.08622019999893382,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -393,9 +1238,47 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Medu Vada (Special). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "jain": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [
+            "gluten"
+          ],
+          "veg": true,
+          "jain": true
+        },
+        "restaurant_id": "R090",
+        "restaurant": "Tiffin Junction 90",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2238",
+            "name": "Medu Vada (Special)",
+            "price": 341,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [],
+            "spice_level": 2,
+            "rating": 4.9,
+            "eta_minutes": 18,
+            "quantity": 1,
+            "subtotal": 341
+          }
+        ],
+        "total": 341,
+        "budget": 500,
+        "eta_minutes": 18,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Medu Vada (Special) · ₹341\nTotal ₹341 · ETA 18 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.3784882000181824,
+      "seconds": 0.27470249999896623,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -406,9 +1289,31 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Chinese"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.11336560000199825,
+      "seconds": 0.08552809999673627,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -419,9 +1324,30 @@
       "success": true,
       "errors": [],
       "status": "ask",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "Which dish would you like to add first?",
       "tools": 1,
-      "seconds": 0.13733840000350028,
+      "seconds": 0.06272010000247974,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -432,9 +1358,30 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.12507509998977184,
+      "seconds": 0.087413800007198,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -445,9 +1392,31 @@
       "success": false,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Desserts"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find Desserts within your preferences and ₹150 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.12493479996919632,
+      "seconds": 0.08887580000737216,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -458,9 +1427,47 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Idli Sambar (Regular). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "veg": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": 350,
+          "max_eta": null,
+          "allergens": [
+            "dairy"
+          ],
+          "veg": true,
+          "jain": false
+        },
+        "restaurant_id": "R029",
+        "restaurant": "Tadka Junction 29",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D0723",
+            "name": "Idli Sambar (Regular)",
+            "price": 286,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [],
+            "spice_level": 2,
+            "rating": 4.9,
+            "eta_minutes": 18,
+            "quantity": 1,
+            "subtotal": 286
+          }
+        ],
+        "total": 286,
+        "budget": 350,
+        "eta_minutes": 18,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Idli Sambar (Regular) · ₹286\nTotal ₹286 · ETA 18 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.43863909994252026,
+      "seconds": 0.33081630000378937,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -471,9 +1478,45 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 1 matching dish. I’ve added Hyderabadi Chicken Biryani (Combo). Reply yes to place this order.",
+      "criteria": {
+        "quantity": 2,
+        "dish": "chicken biryani"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": "R036",
+        "restaurant": "Sweet Kitchen 36",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D0893",
+            "name": "Hyderabadi Chicken Biryani (Combo)",
+            "price": 228,
+            "veg_type": "nonveg",
+            "jain_friendly": false,
+            "allergens": [],
+            "spice_level": 4,
+            "rating": 4.9,
+            "eta_minutes": 57,
+            "quantity": 2,
+            "subtotal": 456
+          }
+        ],
+        "total": 456,
+        "budget": 500,
+        "eta_minutes": 57,
+        "currency": "INR"
+      },
+      "reply": "I found 1 matching dish.\nHere’s your cart\n2 × Hyderabadi Chicken Biryani (Combo) · ₹456\nTotal ₹456 · ETA 57 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.4447270000819117,
+      "seconds": 0.25765479999245144,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -484,9 +1527,47 @@
       "success": true,
       "errors": [],
       "status": "preview",
-      "reply": "I found 3 matching dishes. I’ve added Medu Vada. Reply yes to place this order.",
+      "criteria": {
+        "quantity": 1,
+        "jain": true
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [
+            "gluten"
+          ],
+          "veg": true,
+          "jain": true
+        },
+        "restaurant_id": "R085",
+        "restaurant": "Sweet Corner 85",
+        "version": 1,
+        "contributors": [],
+        "items": [
+          {
+            "dish_id": "D2106",
+            "name": "Medu Vada",
+            "price": 341,
+            "veg_type": "veg",
+            "jain_friendly": true,
+            "allergens": [],
+            "spice_level": 1,
+            "rating": 4.9,
+            "eta_minutes": 22,
+            "quantity": 1,
+            "subtotal": 341
+          }
+        ],
+        "total": 341,
+        "budget": 500,
+        "eta_minutes": 22,
+        "currency": "INR"
+      },
+      "reply": "I found 3 matching dishes.\nHere’s your cart\n1 × Medu Vada · ₹341\nTotal ₹341 · ETA 22 min\nReply yes to place this order.",
       "tools": 7,
-      "seconds": 0.4702727999538183,
+      "seconds": 0.28515840000181925,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -497,9 +1578,31 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1,
+        "cuisine": "Chinese"
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find chinese within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.16748090006876737,
+      "seconds": 0.09143050000420772,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -510,9 +1613,30 @@
       "success": true,
       "errors": [],
       "status": "ask",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "Which dish would you like to add first?",
       "tools": 1,
-      "seconds": 0.11760820006020367,
+      "seconds": 0.06338639999739826,
       "cost_usd": 0.0,
       "mode": [
         "local"
@@ -523,9 +1647,30 @@
       "success": true,
       "errors": [],
       "status": "refuse",
+      "criteria": {
+        "quantity": 1
+      },
+      "cart": {
+        "rules": {
+          "max_total": null,
+          "max_eta": null,
+          "allergens": [],
+          "veg": false,
+          "jain": false
+        },
+        "restaurant_id": null,
+        "restaurant": null,
+        "version": 0,
+        "contributors": [],
+        "items": [],
+        "total": 0,
+        "budget": 500,
+        "eta_minutes": 0,
+        "currency": "INR"
+      },
       "reply": "I couldn’t find egg fried rice within your preferences and ₹500 limit. Would you like to see alternatives?",
       "tools": 2,
-      "seconds": 0.14819329988677055,
+      "seconds": 0.08821820000594016,
       "cost_usd": 0.0,
       "mode": [
         "local"

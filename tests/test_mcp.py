@@ -47,9 +47,15 @@ async def order_flow(first, second):
         assert (await a.call_tool("add_to_cart", {"dish_id": "D0001", "quantity": True})).isError
         assert (await a.call_tool("add_to_cart", {"dish_id": "D0010"})).isError
         assert (await a.call_tool("add_to_cart", {"dish_id": "D0002"})).isError
-        assert (await a.call_tool("add_to_cart", {"dish_id": "D0001"})).structuredContent[
-            "total"
-        ] == 343
+        assert (
+            await a.call_tool("add_to_cart", {"dish_id": "D0001", "rules": {"max_total": 400}})
+        ).structuredContent["total"] == 343
+        assert (
+            await a.call_tool(
+                "update_cart", {"dish_id": "D0001", "quantity": 2, "rules": {"max_total": 1000}}
+            )
+        ).isError
+        assert (await a.call_tool("view_cart", {})).structuredContent["budget"] == 400
         assert (await b.call_tool("view_cart", {})).structuredContent["total"] == 0
         assert (await a.call_tool("place_order", {"confirmation_id": "forged"})).isError
         preview = await a.call_tool("preview_order", {})

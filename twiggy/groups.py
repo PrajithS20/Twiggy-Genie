@@ -56,7 +56,7 @@ def available(db, code, guest):
     if profile.city != restaurant.city:
         raise HTTPException(409, f"Switch your city to {restaurant.city} to join this order.")
     current = cart(db, host)
-    remaining = min(profile.budget, host_profile.budget - current.total)
+    remaining = min(profile.budget, current.budget - current.total)
     dishes = db.scalars(
         select(Dish)
         .where(Dish.restaurant_id == restaurant.id, Dish.price <= remaining)
@@ -65,7 +65,9 @@ def available(db, code, guest):
     eligible = [
         item(profile, restaurant, d)
         for d in dishes
-        if not restriction(profile, restaurant, d) and not restriction(host_profile, restaurant, d)
+        if not restriction(profile, restaurant, d)
+        and not restriction(host_profile, restaurant, d)
+        and current.rules.allows(item(host_profile, restaurant, d))
     ]
     return invite, GroupMenu(
         restaurant=restaurant.name,

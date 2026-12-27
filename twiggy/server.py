@@ -97,10 +97,12 @@ async def get_menu(restaurant_id: str) -> commerce.RestaurantMatch:
 
 @mcp.tool()
 async def add_to_cart(
-    dish_id: str, quantity: Annotated[int, Field(ge=1, le=100, strict=True)] = 1
+    dish_id: str,
+    quantity: Annotated[int, Field(ge=1, le=100, strict=True)] = 1,
+    rules: commerce.CartRules | None = None,
 ) -> commerce.Cart:
-    """Add a quantity to the current cart. Rejects unsafe dishes and over-budget totals."""
-    return await execute(commerce.change_cart, dish_id, quantity, add=True)
+    """Add servings. Optional rules tighten the cart's budget, diet, allergens or ETA until emptied."""
+    return await execute(commerce.change_cart, dish_id, quantity, add=True, rules=rules)
 
 
 @mcp.tool()
@@ -108,9 +110,12 @@ async def update_cart(
     dish_id: str,
     quantity: Annotated[int, Field(ge=0, le=100, strict=True)],
     replace_id: str | None = None,
+    rules: commerce.CartRules | None = None,
 ) -> commerce.Cart:
-    """Set the exact quantity, zero to remove. To swap, pass the old ID as replace_id."""
-    return await execute(commerce.change_cart, dish_id, quantity, replace_id=replace_id)
+    """Set the exact quantity, zero to remove. Pass replace_id to swap. Rules can only tighten."""
+    return await execute(
+        commerce.change_cart, dish_id, quantity, replace_id=replace_id, rules=rules
+    )
 
 
 @mcp.tool()

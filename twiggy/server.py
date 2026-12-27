@@ -59,6 +59,7 @@ async def execute(operation, *args, **kwargs):
 @mcp.tool()
 async def search_restaurants(
     query: str = "",
+    dish_name: str = "",
     restaurant: str = "",
     cuisine: str = "",
     veg: bool = False,
@@ -72,11 +73,13 @@ async def search_restaurants(
     jain: bool = False,
     change_spice: bool = False,
 ) -> commerce.SearchResults:
-    """Find open restaurants in the user's city with compatible dishes. Query matches a name.
+    """Find open restaurants in the user's city with compatible dishes. Query matches either name.
+    Use dish_name to match only dishes and restaurant to match only restaurants.
     Prices are INR per dish. ETA is in minutes. Spice ranges from 0 (none) to 5 (hot).
     """
     filters = commerce.Filters(
         query=query,
+        dish_name=dish_name,
         restaurant=restaurant,
         cuisine=cuisine,
         veg=veg,

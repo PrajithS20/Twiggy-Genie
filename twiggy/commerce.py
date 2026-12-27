@@ -26,6 +26,7 @@ STAGES = ("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
 
 
 class Filters(BaseModel):
+    dish_name: str = ""
     restaurant: str = ""
     change_spice: bool = False
     query: str = ""
@@ -220,12 +221,9 @@ def catalogue(user_id: str, filters: Filters, restaurant_id: str | None = None):
                 continue
             if set(filters.exclude_allergens).intersection(dish.allergens):
                 continue
-            if (
-                filters.query.casefold()
-                not in (
-                    dish.name if filters.restaurant else f"{restaurant.name} {dish.name}"
-                ).casefold()
-            ):
+            if filters.dish_name.casefold() not in dish.name.casefold():
+                continue
+            if filters.query.casefold() not in f"{restaurant.name} {dish.name}".casefold():
                 continue
             if dish.price > min(
                 profile.budget,

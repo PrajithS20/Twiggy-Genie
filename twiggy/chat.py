@@ -116,7 +116,7 @@ class Genie:
         safe_args = {
             k: v
             for k, v in args.items()
-            if k not in ("confirmation_id", "order_id", "query", "restaurant")
+            if k not in ("confirmation_id", "order_id", "query", "restaurant", "dish_name")
         }
         self.events.put_nowait({"type": "tool", "name": tool, "args": safe_args})
         start = time.perf_counter()
@@ -276,7 +276,7 @@ class Genie:
             )
         search = await self.call(
             "search_restaurants",
-            query=intent.query,
+            dish_name=intent.query,
             restaurant=intent.restaurant,
             cuisine=intent.cuisine,
             min_spice=rules.min_spice,

@@ -201,8 +201,25 @@ def test_dish_at_named_restaurant_and_exclusions(client, profile):
     )
     result = message(client, headers, "Show me biryani without chicken")
     assert result["recommendations"]
-    assert all("Chicken" not in d["name"] for d in result["recommendations"])
+    assert all(
+        "Biryani" in d["name"] and "Chicken" not in d["name"] for d in result["recommendations"]
+    )
     selected = message(client, headers, "select", dish_id=result["recommendations"][0]["dish_id"])
     assert selected["cart"]["rules"]["exclude_foods"] == ["chicken"]
     assert message(client, headers, "order chicken biryani")["status"] == "refuse"
     assert client.get("/api/cart", headers=headers).json() == selected["cart"]
+
+
+def test_restaurant_name_does_not_match_dish(client, profile):
+    headers = token(client, {**profile, "city": "Chennai", "diet": "nonveg", "budget": 2000})
+    result = client.get(
+        "/api/restaurants",
+        headers=headers,
+        params={"dish_name": "biryani", "restaurant": "Biryani Co 42"},
+    )
+    assert result.json()["restaurants"] == []
+    for query in ("show me chicken", "show me biryani", "show me dosa", "show me paneer"):
+        answer = message(client, headers, query)
+        assert answer["status"] == "options" and answer["recommendations"]
+        assert all(query.split()[-1] in d["name"].lower() for d in answer["recommendations"])
+        assert not answer["cart"]["items"]

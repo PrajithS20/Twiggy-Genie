@@ -318,6 +318,61 @@ def test_browse_second_restaurant_and_add_to_existing_cart(client, profile):
     assert {d["restaurant_id"] for d in selected["cart"]["deliveries"]} == {"R001", "R007"}
 
 
+@pytest.mark.parametrize(
+    "request_text, expected",
+    [
+        ("Order gulab jamun and dosa", {"gulab jamun": 1, "dosa": 1}),
+        ("Order dosa and 2 gulab jamuns", {"dosa": 1, "gulab jamun": 2}),
+        ("Order dosa and do not add gulab jamun", {"dosa": 1}),
+        ("Order chicken biryani and no egg biryani", {"chicken biryani": 1}),
+    ],
+)
+def test_coordinated_order_preserves_requested_dishes(client, profile, request_text, expected):
+    city = "Chennai" if "chicken" in request_text else "Bengaluru"
+    headers = token(client, {**profile, "city": city, "diet": "nonveg", "budget": 2000})
+    result = message(client, headers, request_text)
+    assert result["status"] == "preview", result["reply"]
+    items = result["cart"]["items"]
+    assert len(items) == len(expected)
+    for name, quantity in expected.items():
+        assert any(name in item["name"].lower() and quantity == item["quantity"] for item in items)
+    assert not client.get("/api/orders", headers=headers).json()
+
+
+def test_multi_dish_followups_and_fresh_confirmation(client, profile):
+    headers = token(client, {**profile, "budget": 2000})
+    initial = message(client, headers, "Order dosa and a dessert")
+    assert initial["status"] == "preview" and len(initial["cart"]["items"]) == 2
+    assert message(client, headers, "Make it two")["status"] == "ask"
+    edited = message(client, headers, "The dosa")
+    assert edited["status"] == "preview"
+    assert any("Dosa" in item["name"] and item["quantity"] == 2 for item in edited["cart"]["items"])
+    assert message(client, headers, "No, don't place the order")["status"] == "declined"
+    assert message(client, headers, "yes")["status"] == "ask"
+    assert message(client, headers, "Remove both")["status"] == "empty"
+    assert message(client, headers, "Order dosa and gulab jamun")["status"] == "preview"
+    added = message(client, headers, "Add another gulab jamun")
+    assert len(added["cart"]["items"]) == 2
+    assert any(
+        "Gulab Jamun" in item["name"] and item["quantity"] == 2 for item in added["cart"]["items"]
+    )
+    browse = message(client, headers, "Do you have idli?")
+    assert browse["status"] == "options" and not browse["confirmation_pending"]
+    assert message(client, headers, "first")["status"] == "preview"
+    assert message(client, headers, "Yes, go ahead and place it")["status"] == "placed"
+
+
+def test_partial_availability_requires_a_new_preview(client, profile):
+    headers = token(client, {**profile, "city": "Chennai", "diet": "nonveg", "budget": 2000})
+    result = message(client, headers, "I want mutton biryani and chicken tandoori")
+    assert result["status"] == "refuse" and not result["cart"]["items"]
+    preview = message(client, headers, "yes")
+    assert preview["status"] == "preview" and preview["confirmation_pending"]
+    assert all("Mutton Biryani" in item["name"] for item in preview["cart"]["items"])
+    assert not client.get("/api/orders", headers=headers).json()
+    assert message(client, headers, "Yes go ahead")["status"] == "placed"
+
+
 @contextmanager
 def closed_restaurant(restaurant_id):
     with Session.begin() as db:

@@ -63,11 +63,40 @@ def dish_requests(text):
     if re.search(r"\b(?:swap|replace|remove|make it|make that)\b", text, re.IGNORECASE):
         return []
     clauses = re.split(r"\s+(?:and|plus|along with|as well as)\s+|,\s+", text, flags=re.IGNORECASE)
-    parts = [(parse(clause), browsing(clause)) for clause in clauses]
-    names = [request for request, _ in parts if request.query]
-    if len(names) < 2:
+    if len(clauses) < 2:
         return []
-    return [(request, browse) for request, browse in parts if request.query]
+    parts = []
+    excluded_dish = False
+    for clause in clauses:
+        clause = re.sub(r"^\s*no[,]?\s+(?=i\s)", "", clause, flags=re.IGNORECASE)
+        negative = re.match(
+            r"\s*(?:no|without|except|avoid|skip|do not add|don['’]t add)\s+(.+)",
+            clause,
+            re.IGNORECASE,
+        )
+        if negative:
+            excluded_dish |= bool(dish_query(negative[1].lower()))
+            continue
+        request = parse(clause)
+        if request.query or request.cuisine == "Desserts":
+            parts.append(
+                (
+                    request,
+                    bool(
+                        re.search(
+                            r"\b(?:is there|are there|do you have|available|show me)\b",
+                            clause,
+                            re.IGNORECASE,
+                        )
+                    ),
+                )
+            )
+    if len(parts) < 2 and not excluded_dish:
+        return []
+    browse = browsing(clauses[0]) and not re.search(
+        r"\b(?:order|want|get me|add)\b", text, re.IGNORECASE
+    )
+    return [(request, browse or availability) for request, availability in parts]
 
 
 def browsing(text):
@@ -143,7 +172,7 @@ def parse(text: str) -> Intent:
     words = re.sub(r"\b(\d+)\s*(?:minute|min|mint)\s*(?:mein|me)\b", r"\1 minutes", words)
     words = re.sub(r"\b(?:do kar do|do kar dena)\b", "make it two", words)
     words = re.sub(
-        r"\b(biryanis|dosas|rolls|curries|thalis)\b",
+        r"\b(biryanis|dosas|rolls|curries|thalis|jamuns)\b",
         lambda m: m[0].rstrip("s").replace("currie", "curry"),
         words,
     )
@@ -244,6 +273,11 @@ def parse(text: str) -> Intent:
     )
     result.exclude_foods = [name.removesuffix("s") for name in re.findall(exclusions, words)]
     result.query = dish_query(re.sub(exclusions, "", words))
+    if result.query and result.quantity is None:
+        count = re.search(rf"\b(\d+|{'|'.join(NUMBERS)})\s+(?:{re.escape(result.query)})\b", words)
+        if count:
+            value = count[1]
+            result.quantity = min(100, int(value)) if value.isdigit() else NUMBERS[value]
     if result.query in {"egg", "prawn", "fish"} and any(
         x in result.allergens for x in ("egg", "shellfish")
     ):

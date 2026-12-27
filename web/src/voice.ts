@@ -84,8 +84,12 @@ const minutes = (value:number) => value === 1 ? 'about a minute' : 'about '+valu
 const rupees = (value:number) => value+' rupees'
 function deliveryEstimate(cart:Cart) {
   if (cart.deliveries.length <= 1) return 'Delivery should take '+minutes(cart.eta_minutes)+'.'
-  const estimates = cart.deliveries.map(d=>d.restaurant+' should take '+minutes(d.eta_minutes)+'.')
-  return estimates.join(' ')+' You should have everything in '+minutes(cart.eta_minutes)+'.'
+  const names = cart.deliveries.map(d=>d.restaurant.replace(/\s+\d+$/, ''))
+  const estimates = cart.deliveries.map((d,index)=>
+    (names.filter(name=>name===names[index]).length > 1 ? d.restaurant : names[index])
+    +' in '+d.eta_minutes+' minutes'
+  )
+  return list.format(estimates)+'. Everything in '+minutes(cart.eta_minutes)+'.'
 }
 
 export function spokenReply(reply:Reply) {
@@ -96,14 +100,20 @@ export function spokenReply(reply:Reply) {
   switch (reply.status) {
     case 'preview': {
       const notes = reply.reply.split('\n').filter(line=>/ is available for |couldn’t find/i.test(line))
-      return [...notes.map(words),'I’ve got '+dishes+more+' for '+rupees(cart.total)+'. '+deliveryEstimate(cart)+' Would you like me to place that order?'].join(' ')
+      const items = cart.deliveries.length > 1 ? 'Your order is ' + rupees(cart.total) : dishes+more+' for '+rupees(cart.total)
+      return [...notes.map(words),items+'. '+deliveryEstimate(cart)+' Shall I order?'].join(' ')
     }
     case 'reconfirm': return 'That comes to '+rupees(cart.total)+', which is over two thousand. Should I go ahead? Please confirm once more.'
     case 'placed': return 'You’re all set! I placed your order. '+deliveryEstimate(cart)
     case 'declined': return 'Of course. I’ll leave it in your cart.'
     case 'empty': return 'Your cart is empty. What are you in the mood for?'
     case 'cart': return dishes ? 'You’ve got '+dishes+more+' in your cart, for '+rupees(cart.total)+'.' : 'Your cart is empty.'
-    case 'options': return options ? 'I can offer '+options+'. Which sounds good? You can say first, second, or third.' : 'What else would you like to try?'
+    case 'options': {
+      const count = Math.min(reply.recommendations.length,3)
+      if (count === 1) return 'I found '+options+'. Say first to select it.'
+      if (count === 2) return 'I found '+options+'. Say first or second.'
+      return options ? 'I found '+options+'. Say first, second, or third.' : 'What would you like to try?'
+    }
     case 'refuse': {
       const reason = reply.reply.split(/(?<=\.)\s/)[0]
       return words(options ? reason+' I can offer '+options+'. Which sounds good?' : reply.reply)

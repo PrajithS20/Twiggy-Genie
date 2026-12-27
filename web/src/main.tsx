@@ -319,7 +319,7 @@ function GenieApp() {
 
   const last = turns.at(-1)
   const preview = turns.filter(turn=>turn.status !== 'info' && turn.status !== 'options').at(-1)
-  const awaiting = preview?.status === 'preview' || preview?.status === 'reconfirm'
+  const awaiting = last?.result?.confirmation_pending && (preview?.status === 'preview' || preview?.status === 'reconfirm')
   const changed = awaiting && preview?.result?.cart.version !== cart?.version
   const groupChanged = changed && (cart?.group_version ?? 0) > (preview?.result?.cart.version ?? 0)
   const prompts = ['Spicy food under ₹300', weather || mealSuggestion(), 'Something sweet under ₹150']

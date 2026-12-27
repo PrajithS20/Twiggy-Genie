@@ -10,7 +10,7 @@ export type Cart = { items: Item[]; deliveries: Delivery[]; total: number; budge
 export type Memory = {count:number; dishes:[string,number][]; restaurants:[string,number][]; spice:number; spend:number; times:[string,number][]; suggestion:string; occasion:string}
 export type Sort = 'match'|'cheap'|'fast'|'rating'|'mild'
 export type Order = { order_id: string; status: string; cart: Cart; placed_at: number }
-export type Reply = { type: 'done'; status: string; reply: string; cart: Cart; order: Order | null; mode: string; recommendations: Recommendation[]; has_more: boolean; alternative: boolean; limit: number }
+export type Reply = { type: 'done'; status: string; reply: string; cart: Cart; order: Order | null; mode: string; recommendations: Recommendation[]; has_more: boolean; confirmation_pending: boolean; alternative: boolean; limit: number }
 export type Event = Reply | { type: 'tool'; name: string; args: object } | {type: 'tool_result'; name: string; ok: boolean; ms:number; result:object} | {type: 'text'; text: string} | {type: 'error'; reply: string}
 export type Selection = {dish_id?: string; order_id?: string; more?: boolean; sort?:Sort}
 

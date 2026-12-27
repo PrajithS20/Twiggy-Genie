@@ -28,6 +28,8 @@ router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
 YES = {"yes", "yes please", "yes, please", "haan", "ha", "han", "ji haan", "yes confirm"}
 NO = {"no", "no thanks", "nahi", "nahin", "stop", "don't order", "do not order"}
+GO_AHEAD = re.compile(r"(?:(?:yes|yeah|sure|okay|ok)\s+)?(?:please\s+)?go ahead(?: and)?")
+ORDINALS = {"first": 0, "second": 1, "third": 2}
 CHECKOUT = re.compile(
     r"(?:(?:yes|yeah|sure|okay|ok|nothing|haan)\s+)*"
     r"(?:i already ordered everything\s+)?(?:(?:just|please)\s+)*"
@@ -218,6 +220,8 @@ class Genie:
             return "empty", "Your cart is empty."
         selected = [d for d in items if not intent.query or intent.query in d["name"].lower()]
         if len(selected) != 1:
+            if intent.action == "edit" and intent.quantity:
+                self.state["quantity_edit"] = intent.model_dump()
             return "ask", "Which item in your cart should I change?"
         if intent.action == "edit" and not intent.quantity:
             return "ask", "How many servings would you like?"
@@ -246,10 +250,12 @@ class Genie:
             current.min_spice, current.max_spice = 0, 5
         return current.tighten(CartRules.model_validate(intent.model_dump()))
 
-    async def multiple(self, text, requests):
+    async def multiple(self, text, requests, inherited_rules=None):
         if len(requests) > 6:
             return "ask", "Could you give me up to six dishes per request?"
         rules = self.rules(parse(text))
+        if inherited_rules:
+            rules = rules.tighten(CartRules.model_validate(inherited_rules))
         for intent, _ in requests:
             rules = rules.tighten(CartRules.model_validate(intent.model_dump()))
         budget = min(self.cart["budget"], rules.max_total or self.cart["budget"])
@@ -266,6 +272,7 @@ class Genie:
                 "search_restaurants",
                 dish_name=intent.query,
                 restaurant=intent.restaurant,
+                cuisine=intent.cuisine if not intent.query else "",
                 max_price=maximum,
                 max_eta_minutes=rules.max_eta,
                 min_spice=rules.min_spice,
@@ -284,7 +291,7 @@ class Genie:
                     options[restaurant["restaurant_id"]] = min(dishes, key=lambda d: d["price"])
             if not options:
                 notes.append(
-                    f"I couldn’t find {intent.query} in {self.profile['city']} within your limits."
+                    f"I couldn’t find {intent.query or 'a dessert'} in {self.profile['city']} within your limits."
                 )
                 unavailable |= not browse
             elif browse:
@@ -292,11 +299,16 @@ class Genie:
                 notes.append(f"{best['name']} is available for ₹{best['price']}.")
             else:
                 pending.append((quantity, options))
-                available.append(intent.query)
+                available.append(intent)
         if unavailable or not pending:
             if available:
+                self.state["available_dishes"] = {
+                    "dishes": [intent.model_dump() for intent in available],
+                    "rules": rules.model_dump(),
+                }
                 notes.append(
-                    f"I did find {', '.join(available)}. Would you like me to review those for you?"
+                    f"I did find {', '.join(intent.query or 'dessert' for intent in available)}. "
+                    "Would you like me to review what’s available?"
                 )
             return ("refuse" if unavailable else "availability"), " ".join(notes)
         restaurants = set.intersection(*(set(options) for _, options in pending))
@@ -600,8 +612,12 @@ class Genie:
 
     async def turn(self, text):
         normalized = text.lower().strip(" .!?")
-        explicit_checkout = CHECKOUT.fullmatch(re.sub(r"[,!.?]+", " ", normalized).strip())
-        approved = normalized in YES or explicit_checkout
+        clean = " ".join(re.sub(r"[,!.?]+", " ", normalized).split())
+        explicit_checkout = CHECKOUT.fullmatch(clean) or CHECKOUT.fullmatch(
+            re.sub(r"(?:go ahead) and ", "", clean, count=1)
+        )
+        agreed = normalized in YES or bool(GO_AHEAD.fullmatch(clean))
+        approved = agreed or explicit_checkout
         self.cart = await self.call("view_cart")
         if self.state.get("version") != self.cart["version"]:
             if (
@@ -615,6 +631,20 @@ class Genie:
                     "A guest changed your cart. Please review the updated order before confirming.",
                 )
             self.state.clear()
+        if normalized in NO or re.fullmatch(
+            r"(?:no\s+)?(?:don't|don’t|do not)\s+(?:place(?: (?:the|my|this) order| it)?|order)",
+            clean,
+        ):
+            for key in ("preview", "available_dishes", "alternative", "quantity_edit"):
+                self.state.pop(key, None)
+            return "declined", "Okay, I’ll keep the cart without placing an order."
+        ordinal = re.fullmatch(r"(?:the )?(first|second|third)(?: option| one)?", normalized)
+        if ordinal and not self.message.dish_id:
+            choices = self.state.get("choices", [])
+            index = ORDINALS[ordinal[1]]
+            if index >= len(choices):
+                return "ask", "That option isn’t in the current list. Which dish would you like?"
+            self.message.dish_id = choices[index]
         if self.message.more or self.message.dish_id or self.message.sort:
             if not self.state.get("search") or (
                 self.message.dish_id and self.message.dish_id not in self.state.get("choices", [])
@@ -641,6 +671,13 @@ class Genie:
             return await self.approve()
         if explicit_checkout:
             return await self.preview()
+        available = self.state.pop("available_dishes", None)
+        if agreed and available:
+            return await self.multiple(
+                "",
+                [(Intent.model_validate(dish), False) for dish in available["dishes"]],
+                inherited_rules=available["rules"],
+            )
         if self.state.get("alternative") and normalized in YES | {
             "show alternatives",
             "alternatives",
@@ -651,11 +688,8 @@ class Genie:
             self.state["offset"] = -3
             return await self.find(intent, text)
         self.state.pop("alternative", None)
-        if normalized in YES:
+        if agreed:
             return await self.approve()
-        if normalized in NO:
-            self.state.pop("preview", None)
-            return "declined", "Okay, I’ll keep the cart without placing an order."
         if re.search(
             r"\b(?:which|what|is)\b.*\b(?:cheapest|least expensive|lowest price)\b", normalized
         ):
@@ -665,6 +699,18 @@ class Genie:
         ):
             return self.explain(False)
         self.state.pop("preview", None)
+        pending_edit = self.state.pop("quantity_edit", None)
+        if pending_edit:
+            target = parse(text)
+            if (
+                target.query
+                and any(target.query in item["name"].casefold() for item in self.cart["items"])
+                and target.action == "find"
+                and re.fullmatch(rf"(?:the )?{re.escape(target.query)}(?: please)?", normalized)
+            ):
+                edit = Intent.model_validate(pending_edit)
+                edit.query = target.query
+                return await self.edit(edit)
         if not self.cart["items"]:
             self.state.clear()
         if re.search(r"\b(?:with|and) (?:a |some )?side\s*di?s?h\b", normalized):
@@ -681,8 +727,6 @@ class Genie:
             return status, "The menu doesn’t label dishes as dry. " + reply
         requests = dish_requests(text)
         if requests and not self.message.order_id:
-            if requests[0][1]:
-                requests = [(intent, True) for intent, _ in requests]
             return await self.multiple(text, requests)
         if re.search(r"\bsimilar\b.*\byesterday\b", normalized):
             if not self.profile.get("memory", True):
@@ -793,11 +837,30 @@ class Genie:
                 intent.action == "remove"
                 and not intent.query
                 and not re.search(r"\b(?:clear|empty|everything|all|hatao|hata do)\b", normalized)
+                and not (len(self.cart["items"]) == 2 and re.search(r"\bboth\b", normalized))
             ):
                 return "ask", "Which item should I remove?"
             return await self.edit(intent)
         if intent.action == "ask":
             return "ask", "What kind of food would you like?"
+        if (
+            intent.action == "find"
+            and intent.query
+            and not intent.restaurant
+            and re.search(r"\b(?:another|one more|more)\b", normalized)
+        ):
+            matching = [
+                item for item in self.cart["items"] if intent.query in item["name"].casefold()
+            ]
+            if len(matching) == 1:
+                line = matching[0]
+                self.cart = await self.call(
+                    "add_to_cart",
+                    dish_id=line["dish_id"],
+                    quantity=intent.quantity or 1,
+                    rules=self.rules(intent).model_dump(),
+                )
+                return await self.preview()
         if (
             self.cart["items"]
             and intent.action == "find"
@@ -845,6 +908,7 @@ async def respond(app, user_id, token, message, events):
             "order": genie.order,
             "recommendations": genie.recommendations,
             "has_more": genie.has_more,
+            "confirmation_pending": bool(state.get("preview")),
             "alternative": bool(state.get("alternative")),
             "limit": genie.cart["budget"],
             "mode": genie.mode,

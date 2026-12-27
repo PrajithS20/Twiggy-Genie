@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import api, auth, chat, groups
+from . import api, auth, chat, groups, voice
 from .server import mcp
 
 
@@ -20,6 +20,7 @@ app.include_router(auth.router)
 app.include_router(api.router)
 app.include_router(chat.router)
 app.include_router(groups.router)
+app.include_router(voice.router)
 web = Path(__file__).resolve().parents[1] / "web" / "dist"
 
 if web.is_dir():

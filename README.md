@@ -22,6 +22,14 @@ The API documentation is at `/docs`. Rebuild the web bundle after changing the f
 
 ## Chat and deployment
 
+Choose **Phone call** to talk to Genie in the browser. Tap **Talk**, speak at
+your own pace, tap **Done speaking**, then review and send the transcript.
+You can choose a suggested dish by saying “first”, “second”, or “third”.
+The usual cart review and explicit checkout confirmation apply in the call.
+Genie speaks a short conversational reply using Gemini speech when the
+configured key supports it. The browser's English voice handles fallback.
+Microphone support and the available device voices depend on the browser.
+
 The [live Genie app](https://twiggy-genie-5s3h.onrender.com/) runs on Render
 with Neon PostgreSQL. Connect a Streamable HTTP client to
 https://twiggy-genie-5s3h.onrender.com/mcp using the bearer token from

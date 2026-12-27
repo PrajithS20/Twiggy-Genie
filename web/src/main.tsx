@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowUp, ArrowRight, Bell, ChevronDown, Clock, Leaf, History, MapPin, Mic, Minus, Plus, ShoppingBag, Store, Volume2, Users, Settings2, Check, ShieldCheck, Coins, LayoutGrid, LogOut } from 'lucide-react'
+import { ArrowUp, ArrowRight, Bell, ChevronDown, Clock, Leaf, History, MapPin, Mic, Minus, Phone, PhoneOff, Plus, ShoppingBag, Store, Volume2, Users, Settings2, Check, ShieldCheck, Coins, LayoutGrid, LogOut } from 'lucide-react'
 import '@fontsource/dm-serif-display/latin-400.css'
 import { Modal, Trace, Recommendations, FoodPhoto, Breakdown, type ToolCall } from './ui'
 import { MotionConfig } from 'motion/react'
@@ -9,12 +9,10 @@ import { api, chat, streamUpdates, type Reply, type Selection, type Cart, type O
 import { Evaluation } from './Evaluation'
 import { GroupOrder, ShareOrder } from './GroupOrder'
 import { ProfileForm } from './ProfileForm'
+import { deviceSpeech, dictate, spokenReply } from './voice'
 import './style.css'
 
 type Turn = { question: string; answer: string; tools: ToolCall[]; status: string; result?: Reply }
-type Recognition = { lang: string; start: () => void; stop: () => void; onend: () => void; onerror: () => void; onresult: (event: {results: {transcript:string}[][]}) => void }
-const SpeechInput = (window as Window & {SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition})
-const Recognizer = SpeechInput.SpeechRecognition || SpeechInput.webkitSpeechRecognition
 const stages = ['PLACED','ACCEPTED','PREPARING','OUT_FOR_DELIVERY','DELIVERED']
 const labels = ['Placed','Accepted','Preparing','On the way','Delivered']
 const group = new URLSearchParams(window.location.hash.slice(1)).get('group')
@@ -43,15 +41,20 @@ function GenieApp() {
   const [mobileCart, setMobileCart] = useState(false)
   const [listening, setListening] = useState(false)
   const [voice, setVoice] = useState(false)
-  const recognition = useRef<Recognition | null>(null)
+  const [calling, setCalling] = useState(false)
+  const [callReply, setCallReply] = useState('')
+  const [callResult, setCallResult] = useState<Reply>()
+  const [speaking, setSpeaking] = useState(false)
+  const callActive = useRef(false)
+  const recognition = useRef<ReturnType<typeof dictate>>(undefined)
+  const stopPlayback = useRef<()=>void>(undefined)
   const history = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
 
   function signOut() {
     sessionStorage.removeItem('twiggy-token')
-    window.speechSynthesis?.cancel()
-    recognition.current?.stop()
+    endCall()
     setToken('')
     setTurns([])
     setOrders([])
@@ -141,26 +144,70 @@ function GenieApp() {
     return () => { active = false; controller.abort(); window.clearInterval(timer) }
   }, [token,busy,cart?.shared])
 
-  function speak(text: string) {
-    if (!window.speechSynthesis) return
-    window.speechSynthesis.cancel()
-    const speech = new SpeechSynthesisUtterance(text)
-    speech.lang = 'en-IN'
-    window.speechSynthesis.speak(speech)
+  async function speak(text: string) {
+    stopPlayback.current?.()
+    const request = new AbortController()
+    let audio: HTMLAudioElement | undefined
+    let url: string | undefined
+    const finish = () => {
+      if (url) URL.revokeObjectURL(url)
+      if (!request.signal.aborted) setSpeaking(false)
+    }
+    stopPlayback.current = () => {
+      request.abort()
+      audio?.pause()
+      window.speechSynthesis?.cancel()
+      if (url) URL.revokeObjectURL(url)
+      setSpeaking(false)
+    }
+    setSpeaking(true)
+    try {
+      const response = await fetch('/api/speech', {
+        method:'POST', signal:request.signal,
+        headers:{'Content-Type':'application/json', Authorization:'Bearer '+token},
+        body:JSON.stringify({text:text.slice(0,500)})
+      })
+      if (!response.ok) throw new Error('Speech service unavailable')
+      const clip = await response.blob()
+      if (request.signal.aborted) return
+      url = URL.createObjectURL(clip)
+      audio = new Audio(url)
+      audio.onended = finish
+      audio.onerror = finish
+      await audio.play()
+    } catch {
+      if (!request.signal.aborted) deviceSpeech(text, finish)
+    }
   }
 
   function listen() {
     if (listening) return recognition.current?.stop()
-    if (!Recognizer) return setError('This browser has no speech input. Try typing your order.')
-    const mic = new Recognizer()
-    recognition.current = mic
-    mic.lang = 'en-IN'
-    mic.onend = () => setListening(false)
-    mic.onerror = () => setError('Voice input failed. Check microphone permissions or type your order.')
-    mic.onresult = e => { setDraft(e.results[0][0].transcript); setVoice(true); input.current?.focus() }
-    mic.start()
-    setListening(true)
+    stopPlayback.current?.()
     setError('')
+    recognition.current = dictate(setDraft, () => setListening(false), setError)
+    setListening(Boolean(recognition.current))
+    if (recognition.current && !calling) setVoice(true)
+  }
+
+  function startCall() {
+    recognition.current?.cancel()
+    setListening(false)
+    setDraft('')
+    setError('')
+    setCallResult(undefined)
+    callActive.current = true
+    setCalling(true)
+    const greeting = 'Hi, it’s Genie! What are you in the mood for today?'
+    setCallReply(greeting)
+    void speak(greeting)
+  }
+
+  function endCall() {
+    callActive.current = false
+    setCalling(false)
+    recognition.current?.cancel()
+    setListening(false)
+    stopPlayback.current?.()
   }
 
   function changeLast(patch: (turn: Turn) => Turn) {
@@ -169,7 +216,27 @@ function GenieApp() {
 
   async function send(text: string, selection?: Selection) {
     const question = text.trim()
-    if (!question || busy || !token) return
+    if (!question || busy || listening || !token) return
+    const isCall = callActive.current
+    const confirmed = isCall && /^(?:yes[,. ]+please place (?:it|the order)|confirm(?: the)? order|place (?:it|the order))[.! ]*$/i.test(question)
+    const approval = confirmed || /^(?:yes(?:,? please| confirm)?|haan?|han|ji haan)[.!? ]*$/i.test(question)
+    if (isCall && approval && (!callResult || !['preview','reconfirm'].includes(callResult.status) || callResult.cart.version !== cart?.version)) {
+      const line = 'Let’s review the current cart first. Say “review order” when you’re ready.'
+      setCallReply(line)
+      setDraft('')
+      void speak(line)
+      return
+    }
+    const spokenChoice = isCall && !selection && /^(?:option |the )?(first|second|third|one|two|three)(?: option| one)?[.! ]*$/i.exec(question)
+    const choiceIndex = spokenChoice ? ['first','second','third','one','two','three'].indexOf(spokenChoice[1].toLowerCase()) % 3 : -1
+    const dish = choiceIndex >= 0 && callResult?.cart.version === cart?.version ? callResult?.recommendations[choiceIndex] : undefined
+    if (spokenChoice && !dish) {
+      const line = 'That option isn’t in the current list. Which dish would you like?'
+      setCallReply(line)
+      void speak(line)
+      return
+    }
+    stopPlayback.current?.()
     setPanel('')
     setMobileCart(false)
     setDraft('')
@@ -177,7 +244,7 @@ function GenieApp() {
     setBusy(true)
     setTurns(old => [...old,{question,answer:'',tools:[],status:''}])
     try {
-      await chat(token,question,event => {
+      await chat(token,confirmed ? 'yes' : isCall && /^review (?:my |the )?order[.! ]*$/i.test(question) ? 'preview order' : question,event => {
         if (event.type === 'tool') changeLast(t => ({...t,tools:[...t.tools,{name:event.name,args:event.args}]}))
         if (event.type === 'tool_result') changeLast(t => ({...t,tools:t.tools.map((tool,i) => i === t.tools.length-1 ? {...tool,ok:event.ok,ms:event.ms,result:event.result} : tool)}))
         if (event.type === 'text') changeLast(t => ({...t,answer:t.answer + event.text}))
@@ -185,15 +252,21 @@ function GenieApp() {
           setCart(event.cart)
           if (event.order) setOrder(event.order)
           changeLast(t => ({...t,status:event.status,answer:event.reply,result:event}))
-          if (voice) speak(event.reply)
+          const line = spokenReply(event)
+          if (isCall && callActive.current) {
+            setCallResult(event)
+            setCallReply(line)
+            void speak(line)
+          } else if (!isCall && voice) void speak(line)
         }
-      },selection)
+      },dish ? {dish_id:dish.dish_id} : selection)
     } catch (error) {
       setError((error as Error).message)
+      if (isCall && callActive.current) setCallReply('I couldn’t finish that. Check your cart before trying again.')
       setCart(await api<Cart>('cart',token).catch(() => cart))
     } finally {
       setBusy(false)
-      input.current?.focus()
+      if (!isCall) input.current?.focus()
     }
   }
 
@@ -236,6 +309,7 @@ function GenieApp() {
         <section className="chat">
           <h1>What are you craving?<span aria-hidden="true" className="rays">✦</span></h1>
           <div className="preferences">
+            <button className="pill" disabled={busy} onClick={startCall}><Phone/>Phone call</button>
             <button className="pill" onClick={profileButton}><Leaf/>{diet}</button>
             {allergies && <button className="pill" onClick={profileButton}><ShieldCheck/>No {allergies}</button>}
             <button className="pill" onClick={profileButton}><span className="orange">₹</span>{cart.budget} budget</button>
@@ -254,7 +328,11 @@ function GenieApp() {
             {turns.map((turn,i) => <div key={i} className="turn">
               <p className="question">{turn.question}</p>
               <div className="genie"><img src="/genie.png" alt=""/><b>Genie</b>
-                <button aria-label="Read replies aloud" aria-pressed={voice} onClick={() => {setVoice(!voice); if(voice) window.speechSynthesis?.cancel(); else speak(turn.answer)}}><Volume2 size={21}/></button>
+                <button aria-label="Speak Genie’s reply" aria-pressed={voice} disabled={!turn.result} onClick={() => {
+                  setVoice(!voice)
+                  if (voice) stopPlayback.current?.()
+                  else if (turn.result) void speak(spokenReply(turn.result))
+                }}><Volume2 size={21}/></button>
               </div>
               <div className="response"><Trace tools={turn.tools} status={turn.status}/>
                 <div className="reply">{turn.answer || (busy && i === turns.length-1 ? 'Checking…' : '')}</div>
@@ -281,8 +359,8 @@ function GenieApp() {
           <form className="composer" onSubmit={e => {e.preventDefault(); send(draft)}}>
             <input ref={input} aria-label="Message Genie" placeholder={listening ? 'Listening…' : 'Ask Genie or change your order…'} maxLength={1000} value={draft} onChange={e => setDraft(e.target.value)}/>
             {listening && <span className="wave" aria-label="Listening">{[0,1,2,3,4].map(i=><i key={i} style={{animationDelay:i*.1+'s'}}/>)}</span>}
-            <button type="button" aria-label="Speak your order" aria-pressed={listening} disabled={busy} onClick={listen}><Mic size={25}/></button>
-            <button type="submit" aria-label="Send message" disabled={!draft.trim() || busy}><ArrowUp size={26}/></button>
+            <button type="button" aria-label={listening ? 'Finish speaking' : 'Speak your order'} aria-pressed={listening} disabled={busy} onClick={listen}><Mic size={25}/></button>
+            <button type="submit" aria-label="Send message" disabled={!draft.trim() || busy || listening}><ArrowUp size={26}/></button>
           </form>
         </section>
         <aside className={mobileCart ? 'expanded' : ''}>
@@ -326,6 +404,25 @@ function GenieApp() {
           </section>}
         </aside>
       </div>}
+      {calling && <Modal title="Phone call" close={endCall}>
+        <div className="voice-call">
+          <img src="/genie.png" alt=""/>
+          <p className="call-status" role="status">{busy ? 'Checking your request…' : listening ? 'Listening…' : speaking ? 'Genie is speaking' : 'In-app call with Genie'}</p>
+          <p aria-live="polite">{callReply}</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <form onSubmit={event=>{event.preventDefault(); void send(draft)}}>
+            <label>Transcript<textarea maxLength={1000} rows={3} value={draft} readOnly={listening} onChange={e=>setDraft(e.target.value)} placeholder="Speak or type your next request"/></label>
+            <div className="call-actions">
+              <button type="button" className="pill" disabled={busy} onClick={listen}><Mic size={16}/>{listening ? 'Done speaking' : 'Talk'}</button>
+              <button type="submit" className="pill" disabled={busy || listening || !draft.trim()}>Send</button>
+              <button type="button" className="pill end-call" onClick={endCall}><PhoneOff size={16}/>End call</button>
+            </div>
+          </form>
+          {!!callResult?.recommendations.length && <div className="suggestions">
+            {callResult.recommendations.map(dish=><button type="button" key={dish.dish_id} className="pill" disabled={busy || listening || cart.version !== callResult.cart.version} onClick={()=>send('Select '+dish.name,{dish_id:dish.dish_id})}>{dish.name} · ₹{dish.price}</button>)}
+          </div>}
+        </div>
+      </Modal>}
       {panel && <Modal title={panel} close={()=>setPanel('')}>
         {panel === 'Preferences' && <ProfileForm profile={profile} token={token} onSave={load}/>}
         {panel === 'Account' && <div className="account-menu">

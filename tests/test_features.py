@@ -126,14 +126,6 @@ def test_concurrent_group_shares_and_review(client, profile):
     assert client.get(url, headers=guests[0]).status_code == 404
 
 
-def test_dashboard_uses_gemini_report(client, profile):
-    report = client.get("/api/evaluation", headers=token(client, profile)).json()
-    assert report["intents"] == len(report["cases"]) == 40
-    assert report["passed"] == sum(row["success"] for row in report["cases"])
-    assert report["gemini_intents"] == 40 and report["source"] == "Render · Gemini"
-    assert client.get("/api/evaluation").status_code == 401
-
-
 def test_chennai_availability_sequence(client, profile):
     headers = token(
         client,

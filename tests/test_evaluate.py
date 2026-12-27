@@ -1,4 +1,21 @@
-from scripts.evaluate import DISHES, INTENTS, RESTAURANTS, check_cart, expected_eta, requested_items
+from scripts.evaluate import (
+    DISHES,
+    INTENTS,
+    RESTAURANTS,
+    check_cart,
+    expected_eta,
+    feasible_dishes,
+    requested_items,
+)
+
+
+def test_catalogue_feasibility_distinguishes_unavailable_requests():
+    for fixture in INTENTS:
+        if fixture["id"] in (5, 6, 15, 20, 29, 34, 8, 13, 36):
+            eligible = feasible_dishes(
+                fixture["profile"], fixture["expect"], requested_items(fixture["text"])
+            )
+            assert bool(eligible) == (fixture["id"] in (8, 13, 36))
 
 
 def test_wrong_dish_quantity_spice_and_eta_are_detected():

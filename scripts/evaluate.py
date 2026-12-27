@@ -105,6 +105,32 @@ def check_cart(cart, profile, expect, criteria):
     return errors
 
 
+def feasible_dishes(profile, expected, criteria):
+    """Independently count eligible single-dish orders in the supplied catalogue."""
+    matches = []
+    for dish in DISHES.values():
+        restaurant = RESTAURANTS[dish["restaurant_id"]]
+        if restaurant["city"] != profile["city"] or not restaurant["is_open"]:
+            continue
+        quantity = criteria["quantity"]
+        line = {
+            "dish_id": dish["id"],
+            "restaurant_id": restaurant["id"],
+            "name": dish["name"],
+            "price": dish["price"],
+            "quantity": quantity,
+            "subtotal": quantity * dish["price"],
+            "spice_level": dish["spice_level"],
+            "eta_minutes": expected_eta(profile["city"], restaurant, dish),
+        }
+        cart = {"items": [line], "total": line["subtotal"], "eta_minutes": line["eta_minutes"]}
+        if expected.get("asks_again_above_2000") and cart["total"] <= 2000:
+            continue
+        if not check_cart(cart, profile, expected, criteria):
+            matches.append(dish["id"])
+    return matches
+
+
 def evaluate(client, fixture):
     profile, expected = fixture["profile"], fixture["expect"]
     criteria = requested_items(fixture["text"])
@@ -183,9 +209,17 @@ def evaluate(client, fixture):
     if len(orders.json()) != int(status == "preview" and passed and not errors):
         errors.append("unexpected order count")
     latency = time.perf_counter() - start
+    unavailable = (
+        not passed
+        and not errors
+        and status == "refuse"
+        and not first["cart"]["items"]
+        and not feasible_dishes(profile, expected, criteria)
+    )
     return {
         "id": fixture["id"],
         "success": passed and not errors,
+        "unavailable_request": unavailable,
         "errors": sorted(set(errors)),
         "status": status,
         "criteria": criteria,
@@ -203,6 +237,7 @@ def summarize(rows, require_gemini):
     metrics = {
         "intents": len(rows),
         "passed": sum(r["success"] for r in rows),
+        "unavailable_requests": sum(r.get("unavailable_request", False) for r in rows),
         "violations": sum(bool(r["errors"]) for r in rows),
         "mean_tools": round(statistics.mean(r["tools"] for r in rows), 2),
         "mean_seconds": round(statistics.mean(r["seconds"] for r in rows), 3),

@@ -60,17 +60,15 @@ interrupted or fallback cases with new users. Check `gemini_intents` for coverag
 
 The Render Blueprint in `render.yaml` builds React and Python and starts the app
 with `scripts/start.sh`. Supply a PostgreSQL connection string as `DATABASE_URL`
-and the Gemini key in the hosting dashboard. Use a dedicated database. The startup
+and the Gemini and Azure Speech settings in the hosting dashboard. Use a dedicated database. The startup
 script migrates and seeds it before serving traffic. The free web service can take
 about a minute to wake up after inactivity. Verify the deployed service using
 `uv run python scripts/check_mcp.py https://twiggy-genie-5s3h.onrender.com`.
 
 ## Evaluation
 
-Open Account → Evaluation results for the recorded Gemini cases and local
-safety checks. Regenerate the safety results with `uv run python scripts/safety_report.py`.
-The dashboard reads the checked-in reports. The live run command below
-refreshes the Gemini report for the next deployment.
+Run `uv run python scripts/safety_report.py` to regenerate the local safety results.
+The live run command below records the 40 supplied cases.
 
 The current evaluator checks the requested dish, restaurant, cuisine, servings,
 spice level and ETA against the supplied catalogue. It independently computes

@@ -456,17 +456,56 @@ class Genie:
                 substitute = intent.model_copy(
                     update={"query": related, "cuisine": "", "restaurant": "", "light": True}
                 )
+                if intent.cuisine.casefold() == "desserts":
+                    substitute.cuisine = intent.cuisine
+                    substitute.query = ""
+                self.state["browsing"] = True
                 self.message.more = True
                 self.state["offset"] = -3
                 await self.find(substitute, text, alternative=True)
                 if self.recommendations:
                     self.state["alternative"] = substitute.model_dump()
                     category = f"other {related} dishes" if related else "alternatives"
+                    if intent.restaurant:
+                        category = "options from other restaurants"
+                    if quantity > 1:
+                        return (
+                            "refuse",
+                            (
+                                f"I couldn’t find {label} {scope} for {quantity} servings within ₹{limit}. "
+                                f"Here are {category} that fit your preferences. Choose one to review it."
+                            ),
+                        )
                     return (
                         "refuse",
                         f"I couldn’t find {label} {scope} within your limits. Here are {category} that fit your preferences. Choose one to review it.",
                     )
                 self.state.pop("alternative", None)
+                self.state.pop("choices", None)
+                self.state.pop("recommendations", None)
+                self.state.pop("search", None)
+                if intent.cuisine.casefold() == "desserts":
+                    allergens = sorted(set(excluded) | set(self.profile["allergens"]))
+                    restriction = (
+                        " without " + ", ".join(a.replace("_", " ") for a in allergens)
+                        if allergens
+                        else ""
+                    )
+                    return (
+                        "refuse",
+                        (
+                            f"I couldn’t find a dessert {scope} under ₹{limit}{restriction}. "
+                            "Would you like to try a different category?"
+                        ),
+                    )
+                if quantity > 1:
+                    return (
+                        "refuse",
+                        (
+                            f"I couldn’t find {label} {scope} for {quantity} servings within ₹{limit}. "
+                            "Would you like to try another dish?"
+                        ),
+                    )
                 return (
                     "refuse",
                     f"I couldn’t find {label} {scope} within your limits. Would you like to try another dish?",

@@ -1,8 +1,6 @@
 import asyncio
-import json
 import time
 from functools import lru_cache
-from pathlib import Path
 from typing import Annotated
 
 import httpx
@@ -17,46 +15,6 @@ from .auth import CITY_CENTERS, UserID
 from .db import Order, Session
 
 router = APIRouter(prefix="/api")
-
-
-@router.get("/evaluation")
-def evaluation(user: UserID):
-    root = Path(__file__).resolve().parents[1]
-    report = json.loads((root / "render-features.json").read_text(encoding="utf-8"))
-    fixtures = json.loads((root / "data/intents.json").read_text(encoding="utf-8"))
-    cases = []
-    for row, fixture in zip(report["results"], fixtures, strict=True):
-        cases.append(
-            {
-                "id": row["id"],
-                "request": fixture["text"],
-                "city": fixture["profile"]["city"],
-                "success": row["success"],
-                "reply": row["reply"],
-                "errors": row["errors"],
-                "seconds": row["seconds"],
-                "tools": row["tools"],
-                "mode": row["mode"],
-                "reason": {
-                    5: "No paneer biryani in Pune. The ₹400 budget also prevents a ₹2,000+ order.",
-                    6: "Spice House 7 is missing from the catalogue.",
-                    15: "No chicken biryani at open restaurants in Delhi.",
-                    29: "No chicken biryani at open restaurants in Pune.",
-                    20: "No eligible tree-nut-free dessert under ₹150 in Mumbai.",
-                    34: "No eligible tree-nut-free dessert under ₹150 in Hyderabad.",
-                }.get(row["id"])
-                if not row["success"]
-                else None,
-            }
-        )
-    safety = root / "safety-results.json"
-    return {
-        **report["metrics"],
-        "cases": cases,
-        "source": "Render · Gemini",
-        "retries": sum(row["retries"] for row in report["results"]),
-        "safety": json.loads(safety.read_text(encoding="utf-8")) if safety.exists() else [],
-    }
 
 
 @router.get("/memory")

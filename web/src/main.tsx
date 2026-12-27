@@ -6,7 +6,6 @@ import { Modal, Trace, Recommendations, FoodPhoto, Breakdown, type ToolCall } fr
 import { MotionConfig } from 'motion/react'
 import '@fontsource-variable/dm-sans/wght.css'
 import { api, chat, streamUpdates, type Reply, type Selection, type Cart, type Delivery, type Order, type Profile, type Memory } from './api'
-import { Evaluation } from './Evaluation'
 import { GroupOrder, ShareOrder } from './GroupOrder'
 import { ProfileForm } from './ProfileForm'
 import { dictate, greetings, spokenReply, type Language } from './voice'
@@ -495,7 +494,6 @@ function GenieApp() {
         {panel === 'Account' && <div className="account-menu">
           <button onClick={profileButton}>Food preferences</button>
           <button onClick={()=>setPanel('Order memory')}>Order memory</button>
-          <button onClick={()=>setPanel('Evaluation')}>Evaluation results</button>
           <button disabled={busy} onClick={signOut}><LogOut size={18}/>Sign out</button>
         </div>}
         {panel === 'Order memory' && <div className="orders">
@@ -509,7 +507,6 @@ function GenieApp() {
           </> : <p>{profile.memory === false ? 'Order memory is off.' : 'Your preferences will appear after your first order.'}</p>}
           <button onClick={profileButton}>Manage preferences</button>
         </div>}
-        {panel === 'Evaluation' && <Evaluation token={token}/>}
         {panel === 'Group order' && (cart.restaurant_id ? <ShareOrder token={token} onInvite={()=>setCart({...cart,shared:true})}/> : <p>{cart.items.length ? 'Start a shared link with dishes from one restaurant.' : 'Add a dish to invite friends to your restaurant.'}</p>)}
         {panel === 'Orders' && <div className="orders">{orders.length ? orders.map(row=><article key={row.order_id}>
           <b>{row.cart.deliveries.map(d=>d.restaurant).join(' + ')} · ₹{row.cart.total}</b>

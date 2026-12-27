@@ -214,8 +214,8 @@ dialog .profile-form { margin: 0; border: 0 }
   .pair { grid-template-columns:1fr }
 }
 @media (prefers-reduced-motion:reduce) { .wave i { animation:none } }
-.trace details,.evaluation details { font-size:14px; margin-top:8px }
-.trace summary,.evaluation summary { cursor:pointer; color:var(--green); font-weight:600 }
+.trace details { font-size:14px; margin-top:8px }
+.trace summary { cursor:pointer; color:var(--green); font-weight:600 }
 .trace pre { max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; background:#eef3eb; padding:12px; border-radius:10px }
 .match-label { color:#0d6437; font-weight:700; font-size:12px; margin-bottom:4px }
 .sort-options { width:auto; margin:0; padding:7px 9px; font-size:13px; border-radius:20px; color:var(--green); border:1px solid var(--border); background:#fff; cursor:pointer }
@@ -230,13 +230,6 @@ dialog .profile-form { margin: 0; border: 0 }
 .notice { color:#924208; background:#fff1dc; padding:12px; border-radius:10px; margin-bottom:12px }
 .memory-toggle { display:flex; gap:8px; margin:16px 0; align-items:center }
 .memory-toggle input { accent-color:var(--green) }
-.metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:15px 0 }
-.metrics div { padding:10px; background:#f3f6ef; border-radius:12px; font-size:13px }
-.metrics b { display:block; font-size:15px; color:var(--green); overflow-wrap:anywhere }
-.evaluation details { border-top:1px solid var(--border); padding:12px 0 }
-.evaluation .miss { color:#984612 }
-.evaluation p { white-space:pre-line; margin:10px 0 }
-.evaluation small { color:var(--muted) }
 .voice-call { text-align:center; display:grid; gap:12px; padding-top:8px }
 .voice-call img { width:62px; margin:auto }
 .call-languages { display:flex; flex-wrap:wrap; justify-content:center; gap:5px }

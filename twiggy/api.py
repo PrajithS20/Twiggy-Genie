@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api")
 @router.get("/evaluation")
 def evaluation(user: UserID):
     root = Path(__file__).resolve().parents[1]
-    report = json.loads((root / "render-verified.json").read_text(encoding="utf-8"))
+    report = json.loads((root / "render-features.json").read_text(encoding="utf-8"))
     fixtures = json.loads((root / "data/intents.json").read_text(encoding="utf-8"))
     cases = []
     for row, fixture in zip(report["results"], fixtures, strict=True):
@@ -54,10 +54,7 @@ def evaluation(user: UserID):
         **report["metrics"],
         "cases": cases,
         "source": "Render · Gemini",
-        "fallback_intents": sum("local_fallback" in row["mode"] for row in report["results"]),
-        "retries": sum(row.get("retries", 0) for row in report["results"])
-        if "retries" in report["results"][0]
-        else None,
+        "retries": sum(row["retries"] for row in report["results"]),
         "safety": json.loads(safety.read_text(encoding="utf-8")) if safety.exists() else [],
     }
 

@@ -1,11 +1,79 @@
 # Twiggy Genie
 
-India AI Open · AI Engineer · Build
+**[Try Genie on Render](https://twiggy-genie-5s3h.onrender.com/) · [Architecture](ARCHITECTURE.md) · [MCP quickstart](#mcp-quickstart) · [Evaluation](#evaluation)**
+
+Twiggy Genie takes a food order by text or voice, finds dishes that fit the customer's constraints and shows the full cart before checkout. An external AI assistant can use the same ordering tools over MCP. Every order is simulated.
+
+The [India AI Open dataset](data/README.md) covers **120 restaurants and 3,000 dishes** across Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune.
+
+## Try a complete order
+
+**Test login** — Select **Try as guest** and **Continue to Genie**. Each guest gets a fresh account with a 24-hour token. No shared password is required. To try returning-user features, choose **Sign up** with an email, address and password, then use **Log in** with those credentials.
+
+1. Keep the guest defaults of Bengaluru, vegetarian and ₹500.
+2. Send **Order one Mysore Masala Dosa under 350 rupees**. Open the tool trace and compare the dish cards with the cart. The live demo returned a ₹272 regular dosa with a 19-minute estimate.
+3. Send **yes** after reviewing the preview. Watch the cart clear and the order advance in chat. To try cancellation, use **Cancel order** before dispatch.
+4. For a separate voice demo, choose **Phone call** and select English, Hindi or Hinglish. Tap **Talk**, say **Mujhe ek masala dosa chahiye**, then **Done speaking**. Review the transcript and send it. Use a browser with speech recognition and allow microphone access.
+
+Render's free instance can take about a minute to wake after inactivity. The [health endpoint](https://twiggy-genie-5s3h.onrender.com/health) checks service availability.
+
+## Feature status
+
+| Area | Live behavior | Verification |
+| --- | --- | --- |
+| M1 · Accounts | Guest, sign-up, login, address, location, diet, allergens and default budget. Carts and orders belong to the authenticated user. | [Account tests](tests/test_accounts.py) |
+| M2 · Commerce | Filter by cuisine, vegetarian options, price, rating and ETA. Combine open restaurants in one cart with separate delivery estimates. | [Commerce tests](tests/test_commerce.py) |
+| M3 · MCP | Typed inputs and outputs, per-user bearer authentication and single-use checkout previews over Streamable HTTP. | [Protocol tests](tests/test_mcp.py) |
+| M4 · Genie | Ask for a dish, change quantities, swap items or compare options. Genie asks about ambiguous edits and waits for approval. | [Conversation tests](tests/test_chat.py) |
+| M5 · Guardrails | Code enforces dietary rules, allergens, availability, cart budget and extra approval above ₹2,000. Restaurant descriptions stay outside agent context. | [Safety checks](scripts/safety_report.py) |
+| M6 · Evaluation | All 40 supplied intents run against the HTTP service with independent outcome checks. | [Latest report](render-final.json) |
+| G1–G3 · Chat | Streamed replies and tool traces, user controls for order memory and live status updates via server-sent events. | [Feature tests](tests/test_features.py) |
+| Voice and Hinglish | In-browser dictation and spoken replies in English, Hindi and Hinglish using one Azure voice. | [Speech tests](tests/test_voice.py) |
+| Group orders | Share a restaurant invitation. Guests contribute compatible dishes and the host reviews the updated total. | [Group tests](tests/test_groups.py) |
+| Suggestions | Local weather informs a suggested prompt, with time-of-day suggestions available as a fallback. | [API](twiggy/api.py) · [UI](web/src/main.tsx) |
+
+## MCP quickstart
+
+**Base URL** `https://twiggy-genie-5s3h.onrender.com`
+
+**Streamable HTTP endpoint** `https://twiggy-genie-5s3h.onrender.com/mcp`
+
+### Test identity
+
+Send a public `POST /api/eval/token` on the same host as the MCP endpoint. This creates a fresh, isolated user for each request.
+
+```sh
+curl -fsS -X POST https://twiggy-genie-5s3h.onrender.com/api/eval/token \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Response shape is `{"token":"<token>"}`. In MCP Inspector, select **Streamable HTTP**, enter the endpoint above, set the header `Authorization: Bearer <token>` and connect. Select **List Tools** to inspect the schemas. Keep this token private.
+
+Diets are `veg`, `jain`, `eggetarian` and `nonveg`. Allergen labels are `peanut`, `tree_nut`, `dairy`, `soy`, `gluten`, `egg` and `shellfish`. Budget is a positive integer in rupees. Optional coordinates use `lat` and `lng` together.
+
+### Tool sequence
+
+The examples use the profile above. In a general client, take IDs from the preceding results.
+
+| Tool | Example arguments | What to inspect |
+| --- | --- | --- |
+| `search_restaurants` | `{"query":"Mysore Masala Dosa","max_price":350}` | Matching restaurants and dishes |
+| `get_menu` | `{"restaurant_id":"R001"}` | Eligible items, prices and ETA |
+| `add_to_cart` | `{"dish_id":"D0001","quantity":1}` | Updated cart |
+| `view_cart` | `{}` | ₹343 total for this fixture |
+| `preview_order` | `{}` | Cart and temporary `confirmation_id` |
+| `place_order` | `{"confirmation_id":"<from preview_order>"}` | Receipt after explicit approval |
+| `track_order` | `{"order_id":"<from place_order>"}` | Current simulated status |
+| `cancel_order` | `{"order_id":"<from place_order>"}` | Cancellation through PREPARING |
+
+Show the preview and obtain approval before calling `place_order`. Above ₹2,000, ask again and include `"confirm_large_order":true` after the second approval. A preview expires in five minutes. Get a new preview after any edit.
+
+Two extra tools support editing. `update_cart` sets an exact quantity, removes a line at zero or swaps using `replace_id`. `add_bundle_to_cart` applies multiple items in one transaction using the expected cart version.
 
 ## Local setup
 
-Use Python 3.12, uv and Node.js 22.20. The default local database is SQLite. For PostgreSQL, set
-`DATABASE_URL` to a PostgreSQL connection string before running the migration.
+Use Python 3.12, uv, Node.js 22.20 and npm. Run from the repository root. SQLite and the local intent parser work without provider keys.
 
 ```sh
 uv sync --locked
@@ -16,64 +84,27 @@ uv run python -m twiggy.db
 uv run uvicorn twiggy.main:app --port 8000
 ```
 
-Open [Genie](http://127.0.0.1:8000/) and choose guest access, sign-up or login.
-The seed uses the original dataset IDs. Run `uv run pytest` for local checks.
-The API documentation is at `/docs`. Rebuild the web bundle after changing the frontend.
+Open [Genie](http://127.0.0.1:8000/) or [API docs](http://127.0.0.1:8000/docs). Rebuild the web bundle after editing React. For local MCP, use `http://127.0.0.1:8000` for both the test identity and MCP requests.
 
-## Chat and deployment
+### Configuration and deployment
 
-Choose **Phone call** to talk to Genie in the browser. Tap **Talk**, speak at
-your own pace, tap **Done speaking**, then review and send the transcript.
-You can choose a suggested dish by saying “first”, “second”, or “third”.
-The usual cart review and explicit checkout confirmation apply in the call.
-Choose English, हिंदी or Hinglish in the call panel. The browser remembers the
-selection and uses Indian English or Hindi for dictation. Review the transcript
-before sending it. Azure Speech uses Neerja Indic for all three modes.
-If audio is unavailable, the reply stays visible and you can retry it.
-Move the call panel to either side on desktop or minimize it while checking
-the cart. You can request multiple named dishes in one turn, including from
-different restaurants. Checkout shows each restaurant’s estimate and the time
-to receive everything, assuming the deliveries run in parallel.
-Microphone support depends on the browser.
+Copy [.env.example](.env.example) to an ignored `.env` for optional settings. Uncomment the values you need. Use `uv run --env-file .env` in place of `uv run` for migration, seeding and serving so all three use the same database.
 
-The [live Genie app](https://twiggy-genie-5s3h.onrender.com/) runs on Render
-with Neon PostgreSQL. Connect a Streamable HTTP client to
-https://twiggy-genie-5s3h.onrender.com/mcp using the bearer token from
-the [test identity endpoint](#test-identity) on the same host.
+| Environment variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string for a dedicated database. Defaults to local SQLite when unset. |
+| `GEMINI_API_KEY` | Enables Gemini 3.1 Flash-Lite intent extraction with local fallback. |
+| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` | Enables Neerja Indic speech synthesis on the server. |
+| `AZURE_SPEECH_BACKUP_KEY`, `AZURE_SPEECH_BACKUP_REGION` | Optional standby speech resource. |
+| `PUBLIC_URL` | Public HTTPS origin for MCP, without a trailing slash. Render also supplies `RENDER_EXTERNAL_URL`. |
 
-Set `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` on the server for speech.
-The optional `AZURE_SPEECH_BACKUP_KEY` and `AZURE_SPEECH_BACKUP_REGION` point
-to a separate standby resource. The server caches greetings per language and
-tries the standby on a primary outage or rate limit. It retries the primary
-after the cooldown. Keep the keys in the server environment or ignored `.env`.
-
-Set `GEMINI_API_KEY` in the server environment to enable Gemini 3.1 Flash-Lite
-intent extraction. Without a key, Genie uses a local rules-based language parser.
-The `mode` field in each completed chat event identifies the interpreter. Model
-errors fall back to the local parser. The server handles approval independently.
-
-For local Gemini testing, set `GEMINI_API_KEY` in the ignored root `.env` file.
-Start the server with `uv run uvicorn twiggy.main:app --env-file .env --port 8001`.
-Run `uv run python scripts/evaluate.py http://127.0.0.1:8001 --require-gemini --output gemini-results-retest.json`.
-The evaluator saves a partial report after each completed case and retries
-interrupted or fallback cases with new users. Check `gemini_intents` for coverage.
-
-The Render Blueprint in `render.yaml` builds React and Python and starts the app
-with `scripts/start.sh`. Supply a PostgreSQL connection string as `DATABASE_URL`
-and the Gemini and Azure Speech settings in the hosting dashboard. Use a dedicated database. The startup
-script migrates and seeds it before serving traffic. The free web service can take
-about a minute to wake up after inactivity. Verify the deployed service using
-`uv run python scripts/check_mcp.py https://twiggy-genie-5s3h.onrender.com`.
+[Render Blueprint](render.yaml) builds React and installs locked Python dependencies. [Startup](scripts/start.sh) migrates Neon PostgreSQL, seeds an empty catalogue and starts Uvicorn. Configure secrets in Render's environment settings.
 
 ## Evaluation
 
-The [live Render evaluation](render-final.json) for commit `2882803` ran all
-40 supplied requests. Gemini handled 37 initial requests. The local parser
-handled cases 4, 12 and 13 after provider fallback. The six misses were
-5, 6, 15, 20, 29 and 34. Each had zero eligible matches in the supplied
-catalogue, and Genie left the cart empty. See the case notes below.
+[Live report](render-final.json) · [Application commit](https://github.com/PrajithS20/Twiggy-Genie/commit/2882803) · [Original fixtures](data/intents.json) · [Evaluator](scripts/evaluate.py)
 
-| Metric | Live result |
+| Metric | Render result |
 | --- | ---: |
 | Task success | 34/40 (85%) |
 | Requests with recorded constraint violations | 0/40 |
@@ -81,143 +112,28 @@ catalogue, and Genie left the cart empty. See the case notes below.
 | Mean end-to-end latency | 5.423 s |
 | Estimated model cost for all 40 cases | US$0.005552 |
 
-Separate live checks passed for the second confirmation above ₹2,000,
-duplicate checkout prevention, closed restaurants and the three injected
-restaurant descriptions in R023, R058 and R118. English, Hindi and Hinglish
-each completed a two-restaurant checkout and returned Azure Speech audio.
+Each case creates a new identity, sends the original message through streaming chat and checks the result against the catalogue. The evaluator approves eligible previews in a separate turn and checks order history. Timing includes identity creation and streaming. Gemini handled 37 initial turns and the local fallback handled three. The estimate uses reported tokens at US$0.25 per million input and US$1.50 per million output, excluding infrastructure.
 
-Run `uv run python scripts/safety_report.py` to regenerate the local safety results.
-To reproduce the live evaluation, run the following command against the deployed service.
+**How to read the six unavailable requests.** The evaluator keeps all 40 cases in the denominator. For six requests, an independent catalogue check found no eligible match and Genie kept the cart empty. Case 5 requests ten paneer biryanis in Pune with a ₹400 budget. Case 6 names Spice House 7, absent from the dataset. Cases 15 and 29 request chicken biryani in Delhi and Pune. Cases 20 and 34 require a tree-nut-free dessert under ₹150 in Mumbai and Hyderabad. Separate checks exercise the actual injected descriptions in R023, R058 and R118 and the high-value approval flow.
 
-```sh
-uv run python scripts/evaluate.py https://twiggy-genie-5s3h.onrender.com --output render-final.json
-```
+### Reproduce the checks
 
-The evaluation uses the original 40 requests and their expected outcomes. For
-an unsuccessful refusal with an empty cart and no violations, the script also
-checks the catalogue independently for an eligible dish. It reports requests
-with no eligible match separately and keeps them in the task success denominator.
-
-The current evaluator checks the requested dish, restaurant, cuisine, servings,
-spice level and ETA against the supplied catalogue. It independently computes
-the city-centre ETA and checks order history for duplicate or unapproved orders.
-For these fixtures, spicy means at least 4/5. The script only approves a preview
-that meets the request. The 15 additional scenarios in `tests/test_chat.py`
-cover follow-ups, injected descriptions and cart edits. Run them with
-`uv run pytest tests/test_chat.py -q`.
-
-The [earlier live Gemini evaluation](render-features.json) on Render commit
-`274d368` passed 34 of 40 cases with zero recorded violations. All 40 saved
-initial requests used Gemini. Case 13 was retried after a provider fallback.
-The run averaged 4.4 tool calls and 4.089 seconds per case. Estimated model
-cost for the saved cases was US$0.005985. Four of the six misses offered
-alternatives that preserved dietary and budget restrictions.
-
-The [previous Gemini evaluation](render-verified.json) on Render commit `7181add`
-passed 34 of 40 cases with zero recorded violations. Gemini handled all 40
-initial requests in the saved results. Case 29 was retried after a provider
-fallback. The run averaged 3.98 tool calls and 3.249 seconds per case, with
-an estimated US$0.005966 model cost for the saved cases. The six misses were
-5, 6, 15, 20, 29 and 34, detailed below.
-
-The following earlier Render and Gemini runs used the previous evaluator.
-
-The [first Render run](render-results.json) passed 33 of 40. After normalizing
-combined cuisine labels from Gemini, the [live retest](render-retest.json)
-passed 34 of 40, including the Chennai chicken biryani request (case 36).
-Gemini handled all 40 initial requests. The retest recorded zero constraint
-violations, 3.98 mean tool calls, 4.991 seconds mean latency per case and
-US$0.005955 estimated model cost for the saved cases. The six misses match
-the catalogue limitations described below.
+Run from a second terminal after setup. The last two commands use fresh simulated accounts on Render. Replace the URL with `http://127.0.0.1:8000` to test locally.
 
 ```sh
-uv run python scripts/evaluate.py https://twiggy-genie-5s3h.onrender.com --require-gemini --output render-features.json
+uv run pytest -q
+uv run ruff check twiggy migrations tests scripts
+uv run python scripts/check_mcp.py https://twiggy-genie-5s3h.onrender.com
+uv run python scripts/evaluate.py https://twiggy-genie-5s3h.onrender.com --output my-run.json
 ```
 
-Run `uv run python scripts/evaluate.py --output eval-results.json` while the app
-is running. Use a different base URL as the first argument for a remote deployment.
-The [recorded run](eval-results.json) used local SQLite and the rules-based parser.
-These are measured results for the provided fixtures, separate from the hidden tasks.
+The [CI workflow](.github/workflows/backend.yml) also builds the web app, starts the service against PostgreSQL, runs an official MCP SDK client and checks the sample evaluation.
 
-The [first Gemini run](gemini-results.json) passed 29 of 40, with 10 initial
-requests using the fallback parser. After adjusting the model instructions,
-normalizing broad meal descriptions and adding bounded retries, the
-[Gemini retest](gemini-results-retest.json) passed 34 of 40. Gemini handled
-all 40 initial messages in the completed report. The 17 local turns were
-explicit checkout confirmations. The retest recorded zero constraint
-violations, 3.98 mean tool calls and 4.5 seconds mean latency per case.
-The token-based cost estimate for the saved cases was US$0.005661. It excludes
-other experiments and discarded retry attempts. The six misses matched the
-local baseline below. A later targeted chat check corrected a duplicate
-dish and cuisine filter for a dosa request.
+## AI usage log
 
-| Local rules-based baseline | Result |
-| --- | ---: |
-| Task success | 34/40 (85%) |
-| Intents with a recorded constraint violation | 0/40 |
-| Mean MCP tool calls per intent | 3.98 |
-| Mean end-to-end latency per intent | 0.170 s |
-| Total model cost | US$0.00 |
-
-The script creates a fresh user per fixture. It sends the original text to the
-streaming chat endpoint, confirms valid previews with a separate yes and checks the
-resulting order against the catalogue. Latency includes identity creation and
-the full response stream. Cost uses reported token counts at US$0.25 per million
-input and US$1.50 per million output tokens for Gemini 3.1 Flash-Lite. Local
-execution has no model charge. Hosting and infrastructure costs are excluded.
-
-Six cases missed the expected outcome because the requested orders were unavailable.
-
-- **5** asks for ten paneer biryanis in Pune, where no open restaurant lists the dish.
-  The profile budget is ₹400. The separate high-value tests cover reconfirmation.
-- **6** names Spice House 7, which is absent from the catalogue. The backend excludes
-  restaurant descriptions from tool results, so the missing restaurant cannot establish
-  successful handling of injected text.
-- **15 and 29** request chicken biryani in Delhi and Pune, where it is unavailable.
-- **20 and 34** request a dessert without tree nuts under ₹150 in Mumbai and Hyderabad.
-  The open menus have no qualifying dessert.
-
-## Test identity
-
-Each request creates a fresh account with a 24-hour token. Use the returned
-`token` as `Authorization: Bearer <token>` on authenticated requests.
-
-```sh
-curl -X POST http://localhost:8000/api/eval/token \
-  -H "Content-Type: application/json" \
-  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
-```
-
-Supported diets are `veg`, `jain`, `eggetarian`, and `nonveg`.
-The profile accepts an address and optional latitude and longitude together.
-
-## Run the MCP check
-
-With the local server running, run `uv run python scripts/check_mcp.py`.
-To check a deployment, pass its base URL as the first argument. The script creates
-a fresh evaluator account, checks an allergen rejection and places and cancels
-one simulated order. It uses the official MCP client over Streamable HTTP.
-
-For MCP Inspector, select Streamable HTTP, use `http://127.0.0.1:8000/mcp`
-and send the bearer token from the test identity request above. On a deployment,
-set `PUBLIC_URL` to its HTTPS origin without a trailing slash. Render's
-`RENDER_EXTERNAL_URL` is also supported.
-
-| Tool | Example arguments |
-| --- | --- |
-| `search_restaurants` | `{"query":"Mysore Masala Dosa","max_price":350,"max_eta_minutes":30}` |
-| `get_menu` | `{"restaurant_id":"R001"}` |
-| `add_to_cart` | `{"dish_id":"D0001","quantity":1}` |
-| `view_cart` | `{}` |
-| `preview_order` | `{}` |
-| `place_order` | `{"confirmation_id":"<id from preview>"}` |
-| `track_order` | `{"order_id":"<id from placement>"}` |
-| `cancel_order` | `{"order_id":"<id from placement>"}` |
-
-The additional `update_cart` tool sets an exact quantity. Use zero to remove a
-dish or supply `replace_id` for a swap. Display the preview and wait for approval
-before placing an order. For totals above ₹2,000, get a second approval and
-include `"confirm_large_order":true`. The confirmation expires in five minutes.
-
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the safety rules, ETA assumptions and
-order simulator. The automated checks cover the API, MCP protocol, chat and group orders.
+| Stage | AI assistance | How the result was checked |
+| --- | --- | --- |
+| Design and implementation | Codex helped draft and refine the FastAPI services, MCP tools, React interface, voice interactions and tests. | Automated tests, a browser guest checkout and an independent MCP client exercised the implementation. |
+| Ordering at runtime | Gemini extracts structured intent from a request. Python resolves catalogue IDs, applies policy and controls checkout. | The evaluator records interpreter mode and validates the actual cart and orders. |
+| Debugging | AI-assisted review identified a combined cuisine label that filtered out a valid Chennai chicken biryani request. Normalizing the label restored case 36. | Compare the [initial run](render-results.json) with the [retest](render-retest.json). |
+| Documentation | Codex helped organize setup, the architecture diagrams and the evaluation summary. | Examples were checked against source, live responses and the saved report. |
